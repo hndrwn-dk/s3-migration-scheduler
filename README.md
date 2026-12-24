@@ -110,7 +110,7 @@ Get started in seconds with our pre-built Docker images:
 
 ```bash
 # One-command deployment
-docker run -d -p 8080:8080 -v ./data:/app/data hndrwn/s3-migration-scheduler:1.2.0
+docker run -d -p 127.0.0.1:5000:5000 -v ./data:/app/data hndrwn/s3-migration-scheduler:1.2.0
 
 # Or use docker-compose for full stack
 git clone https://github.com/hndrwn-dk/s3-migration-scheduler
@@ -118,7 +118,9 @@ cd s3-migration-scheduler
 docker-compose up -d
 ```
 
-**🌐 Access at**: http://localhost:8080
+**🌐 Access at**: http://localhost:5000
+
+The port is published on this machine only. The app has no login, so put a reverse proxy with authentication in front before opening it to a network.
 
 ## 📦 Installation Guides
 
