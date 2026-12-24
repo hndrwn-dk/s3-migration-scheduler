@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - API and WebSocket requests are accepted from the app itself and from the addresses in `FRONTEND_URL`, which can now hold a comma separated list
 - The MinIO client is started directly with an argument list, so prefixes and exclude patterns can contain spaces
 - Alias, bucket, path and migration option values are validated before use
+- Migrations, bucket listings and bucket details need aliases that are already configured. Migrations check again when they run
 - Migrations no longer stop after five minutes
 - Docker image moved to Node.js 22
 
