@@ -4,8 +4,8 @@ const { v4: uuidv4 } = require('uuid');
 let wss = null;
 const clients = new Map();
 
-function initializeWebSocket(server) {
-  wss = new WebSocket.Server({ server });
+function initializeWebSocket(server, options = {}) {
+  wss = new WebSocket.Server({ server, ...options });
 
   wss.on('connection', (ws, req) => {
     const clientId = uuidv4();

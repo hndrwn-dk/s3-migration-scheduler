@@ -1,4 +1,4 @@
-const { spawn, exec } = require('child_process');
+const { spawn, execFile } = require('child_process');
 const fs = require('fs-extra');
 const path = require('path');
 const { v4: uuidv4 } = require('uuid');
@@ -6,6 +6,15 @@ const { broadcast } = require('./websocket');
 const database = require('./database');
 const { resolveProcessExitStatus, canResumeMigration } = require('./migrationExitStatus');
 const streamingReconciliation = require('./streamingReconciliation');
+const {
+  assertAlias,
+  assertBucketName,
+  assertS3Path,
+  assertEndpoint,
+  assertCredential,
+  buildMirrorArgs,
+  describeCommand
+} = require('./mcCommand');
 
 class MinioClientService {
   constructor() {
@@ -25,7 +34,7 @@ class MinioClientService {
 
   detectMcPath() {
     if (process.env.MC_PATH) {
-      return process.env.MC_PATH;
+      return process.env.MC_PATH.replace(/^"(.*)"$/, '$1');
     }
     
     // Portable deployment - check project directory first
@@ -69,12 +78,9 @@ class MinioClientService {
     return process.platform === 'win32' ? 'mc.exe' : 'mc';
   }
 
-  // Helper method to quote paths with spaces for command execution
-  quoteMcPath() {
-    if (this.mcPath.includes(' ') && !this.mcPath.startsWith('"')) {
-      return `"${this.mcPath}"`;
-    }
-    return this.mcPath;
+  // Runs mc directly, without a shell, so arguments are never interpreted.
+  runMc(args, options, callback) {
+    return execFile(this.mcPath, args, options, callback);
   }
 
   async ensureLogDirectory() {
@@ -169,7 +175,7 @@ class MinioClientService {
 
   async checkMcInstallation() {
     return new Promise((resolve) => {
-      exec(`${this.quoteMcPath()} --version`, (error, stdout, stderr) => {
+      this.runMc(['--version'], {}, (error, stdout, stderr) => {
         if (error) {
           resolve({ installed: false, error: error.message });
         } else {
@@ -179,38 +185,21 @@ class MinioClientService {
     });
   }
 
-  async testCommand(command) {
-    return new Promise((resolve, reject) => {
-      console.log(`Testing command: ${command}`);
-      exec(command, { 
-        timeout: 30000,
-        env: process.env
-      }, (error, stdout, stderr) => {
-        if (error) {
-          reject(new Error(`Command failed: ${error.message}\nSTDOUT: ${stdout}\nSTDERR: ${stderr}`));
-        } else {
-          resolve({ 
-            stdout: stdout.trim(), 
-            stderr: stderr.trim(),
-            command,
-            workingDir: process.cwd(),
-            env: {
-              PATH: process.env.PATH,
-              MC_CONFIG_DIR: process.env.MC_CONFIG_DIR
-            }
-          });
-        }
-      });
-    });
-  }
-
   async configureAlias(aliasName, endpoint, accessKey, secretKey) {
+    const args = [
+      'alias', 'set',
+      assertAlias(aliasName),
+      assertEndpoint(endpoint),
+      assertCredential(accessKey, 'Access key'),
+      assertCredential(secretKey, 'Secret key')
+    ];
+
     return new Promise((resolve, reject) => {
-      const command = `${this.quoteMcPath()} alias set ${aliasName} ${endpoint} ${accessKey} ${secretKey}`;
-      
-      exec(command, (error, stdout, stderr) => {
+      this.runMc(args, {}, (error, stdout, stderr) => {
         if (error) {
-          reject(new Error(`Failed to configure alias: ${stderr || error.message}`));
+          // error.message repeats the full command line, including the keys.
+          const reason = stderr || `mc exited with ${error.code || error.signal || 'an error'}`;
+          reject(new Error(`Failed to configure alias: ${reason}`));
         } else {
           resolve({ success: true, message: stdout.trim() });
         }
@@ -219,10 +208,10 @@ class MinioClientService {
   }
 
   async listBuckets(aliasName) {
+    const args = ['ls', assertAlias(aliasName), '--json'];
+
     return new Promise((resolve, reject) => {
-      const command = `${this.quoteMcPath()} ls ${aliasName} --json`;
-      
-      exec(command, (error, stdout, stderr) => {
+      this.runMc(args, {}, (error, stdout, stderr) => {
         if (error) {
           reject(new Error(`Failed to list buckets: ${stderr || error.message}`));
         } else {
@@ -262,10 +251,10 @@ class MinioClientService {
   }
 
   async getBucketInfo(aliasName, bucketName) {
+    const args = ['du', `${assertAlias(aliasName)}/${assertBucketName(bucketName)}`, '--json'];
+
     return new Promise((resolve, reject) => {
-      const command = `${this.quoteMcPath()} du ${aliasName}/${bucketName} --json`;
-      
-      exec(command, (error, stdout, stderr) => {
+      this.runMc(args, {}, (error, stdout, stderr) => {
         if (error) {
           reject(new Error(`Failed to get bucket info: ${stderr || error.message}`));
         } else {
@@ -310,6 +299,7 @@ class MinioClientService {
     if (!migrationConfig || !migrationConfig.source || !migrationConfig.destination) {
       throw new Error('Invalid migration config: source and destination are required');
     }
+    buildMirrorArgs(migrationConfig);
 
     const migrationId = uuidv4();
     const logFile = path.join(this.logDir, `migration-${migrationId}.log`);
@@ -464,34 +454,12 @@ class MinioClientService {
   }
 
   async executeMigration(migration) {
-    const { source, destination, options = {} } = migration.config;
-    
-    // Build mc mirror command
-    let command = `${this.quoteMcPath()} mirror`;
-    
-    // Add JSON output and summary for better parsing and reconciliation
-    command += ' --json --summary';
-    
-    // Basic options
-    if (options.overwrite) command += ' --overwrite';
-    if (options.remove) command += ' --remove';
-    if (options.exclude && options.exclude.length > 0) {
-      options.exclude.forEach(pattern => {
-        command += ` --exclude "${pattern}"`;
-      });
-    }
-    
-    // Advanced MinIO options
-    if (options.checksum) command += ` --checksum ${options.checksum}`;
-    if (options.preserve) command += ' --preserve';
-    if (options.retry) command += ' --retry';
-    if (options.dryRun) command += ' --dry-run';
-    if (options.watch) command += ' --watch';
-    
-    command += ` ${source} ${destination}`;
-    
+    const { source, destination } = migration.config;
+    const args = buildMirrorArgs(migration.config);
+    const command = describeCommand(args);
+
     console.log(`Starting migration: ${command}`);
-    
+
     // Create log file
     const logStream = fs.createWriteStream(migration.logFile, { flags: 'a' });
     logStream.write(`==========================================\n`);
@@ -508,10 +476,6 @@ class MinioClientService {
     migration.status = 'running';
     this.broadcastMigrationUpdate(migration);
 
-    const args = this.parseCommand(command);
-    console.log(`Executing: ${this.mcPath} with args:`, args);
-    logStream.write(`Executing: ${this.mcPath} ${args.join(' ')}\n\n`);
-
     // Set working directory to project root (where mc.exe is located)
     const projectRoot = path.join(process.cwd(), '..');
     
@@ -519,9 +483,8 @@ class MinioClientService {
       stdio: ['ignore', 'pipe', 'pipe'],
       env: process.env,
       cwd: projectRoot, // Run from project root, not server directory
-      shell: process.platform === 'win32', // Use shell on Windows
-      windowsHide: false, // Don't hide window on Windows for debugging
-      timeout: 300000 // 5 minutes timeout
+      windowsHide: true
+      // No timeout: a copy runs until it finishes or the user stops it.
     });
     
     console.log(`Working directory set to: ${projectRoot}`);
@@ -612,27 +575,6 @@ class MinioClientService {
       migration.endTime = new Date().toISOString();
       this.broadcastMigrationUpdate(migration);
     });
-  }
-
-  parseCommand(command) {
-    // Convert command string to array for spawn, handling quoted arguments
-    const args = [];
-    
-    // Split by spaces but preserve quoted sections
-    const regex = /[^\s"]+|"([^"]*)"/gi;
-    const matches = [];
-    let match;
-    
-    while ((match = regex.exec(command)) !== null) {
-      matches.push(match[1] ? match[1] : match[0]);
-    }
-    
-    // Skip the first element (which is the mc path) and return the rest as args
-    const commandArgs = matches.slice(1);
-    
-    console.log('Full command parsed:', matches);
-    console.log('Command args (excluding mc path):', commandArgs);
-    return commandArgs;
   }
 
   parseAndLogProgress(migration, output, logStream) {
@@ -1159,10 +1101,10 @@ class MinioClientService {
   async getBucketStats(bucketPath) {
     return new Promise((resolve, reject) => {
       // Use mc ls --recursive to get actual file count, not directory count
-      const command = `${this.quoteMcPath()} ls ${bucketPath} --recursive --json`;
-      console.log(`Getting bucket stats: ${command}`);
-      
-      exec(command, (error, stdout, stderr) => {
+      const args = ['ls', assertS3Path(bucketPath), '--recursive', '--json'];
+      console.log(`Getting bucket stats: ${describeCommand(args)}`);
+
+      this.runMc(args, {}, (error, stdout, stderr) => {
         if (error) {
           console.log(`Bucket stats error for ${bucketPath}:`, error.message);
           resolve({ objectCount: 0, totalSize: 0 }); // Default if bucket is empty or inaccessible
@@ -1249,10 +1191,14 @@ class MinioClientService {
       console.log(`Converting URL: ${fileUrl} -> ${aliasPath}`);
       
       // Try mc ls first (more reliable), then fall back to mc stat
-      const lsCommand = `${this.quoteMcPath()} ls "${aliasPath}" --json`;
-      console.log(`Getting file size with command: ${lsCommand}`);
-      
-      exec(lsCommand, { timeout: 10000 }, (error, stdout, stderr) => {
+      if (!aliasPath || aliasPath.startsWith('-')) {
+        resolve(0);
+        return;
+      }
+      const lsArgs = ['ls', aliasPath, '--json'];
+      console.log(`Getting file size with command: ${describeCommand(lsArgs)}`);
+
+      this.runMc(lsArgs, { timeout: 10000 }, (error, stdout, stderr) => {
         if (!error && stdout && stdout.trim()) {
           try {
             const lines = stdout.trim().split('\n');
@@ -1272,10 +1218,10 @@ class MinioClientService {
         }
         
         // Fallback to mc stat
-        const statCommand = `${this.quoteMcPath()} stat "${aliasPath}" --json`;
-        console.log(`Fallback to mc stat: ${statCommand}`);
-        
-        exec(statCommand, { timeout: 10000 }, (statError, statStdout, statStderr) => {
+        const statArgs = ['stat', aliasPath, '--json'];
+        console.log(`Fallback to mc stat: ${describeCommand(statArgs)}`);
+
+        this.runMc(statArgs, { timeout: 10000 }, (statError, statStdout, statStderr) => {
           if (statError) {
             console.warn(`Both mc ls and mc stat failed for ${aliasPath}:`, statError.message);
             if (statStderr) console.warn(`Stderr: ${statStderr}`);
@@ -1285,8 +1231,7 @@ class MinioClientService {
               const sourceAlias = aliasPath.replace('target-aws/', 'source-aws/');
               console.log(`Trying source alias fallback: ${sourceAlias}`);
               
-              const fallbackCommand = `${this.quoteMcPath()} stat "${sourceAlias}" --json`;
-              exec(fallbackCommand, { timeout: 10000 }, (fbError, fbStdout, fbStderr) => {
+              this.runMc(['stat', sourceAlias, '--json'], { timeout: 10000 }, (fbError, fbStdout, fbStderr) => {
                 if (!fbError && fbStdout) {
                   try {
                     const statInfo = JSON.parse(fbStdout.trim());
@@ -1415,10 +1360,10 @@ class MinioClientService {
 
   async compareDirectories(source, destination) {
     return new Promise((resolve, reject) => {
-      const command = `${this.quoteMcPath()} diff ${source} ${destination} --json`;
-      console.log(`Comparing directories: ${command}`);
-      
-      exec(command, (error, stdout, stderr) => {
+      const args = ['diff', assertS3Path(source, 'Source'), assertS3Path(destination, 'Destination'), '--json'];
+      console.log(`Comparing directories: ${describeCommand(args)}`);
+
+      this.runMc(args, {}, (error, stdout, stderr) => {
         console.log(`mc diff output - Error: ${!!error}, Stdout length: ${stdout?.length || 0}, Stderr: ${stderr}`);
         
         // mc diff returns exit code 1 when differences are found, but this is normal
@@ -1814,10 +1759,11 @@ class MinioClientService {
     }
 
     return new Promise((resolve, reject) => {
-      const command = `${this.quoteMcPath()} ls ${bucketPath} --recursive --summarize`;
+      const args = ['ls', assertS3Path(bucketPath), '--recursive', '--summarize'];
+      const command = describeCommand(args);
       console.log(`Getting bucket listing: ${command}`);
-      
-      exec(command, { maxBuffer: 1024 * 1024 * 10 }, (error, stdout, stderr) => {
+
+      this.runMc(args, { maxBuffer: 1024 * 1024 * 10 }, (error, stdout, stderr) => {
         if (error) {
           console.log(`Bucket listing error for ${bucketPath}:`, error.message);
           // Don't reject, return error message instead
@@ -2133,11 +2079,11 @@ class MinioClientService {
   async getQuickBucketStats(bucketPath) {
     return new Promise((resolve, reject) => {
       const timeout = 10000; // 10 second timeout
-      const command = `${this.quoteMcPath()} ls ${bucketPath} --recursive --summarize`;
-      
-      console.log(`⚡ Quick stats command: ${command}`);
-      
-      exec(command, { timeout }, (error, stdout, stderr) => {
+      const args = ['ls', assertS3Path(bucketPath), '--recursive', '--summarize'];
+
+      console.log(`⚡ Quick stats command: ${describeCommand(args)}`);
+
+      this.runMc(args, { timeout }, (error, stdout, stderr) => {
         if (error) {
           console.log(`⚠️ Quick stats failed for ${bucketPath}: ${error.message}`);
           resolve({ estimatedObjects: 0, estimatedSize: 0, method: 'quick-failed', reliable: false });
@@ -2198,8 +2144,8 @@ class MinioClientService {
     return new Promise((resolve, reject) => {
       console.log(`🎯 Starting sampling estimation for ${bucketPath} (max ${maxSampleObjects} objects)`);
       
-      const command = `${this.quoteMcPath()} ls ${bucketPath} --recursive --json`;
-      const process = spawn('sh', ['-c', command], { stdio: ['ignore', 'pipe', 'pipe'] });
+      const args = ['ls', assertS3Path(bucketPath), '--recursive', '--json'];
+      const process = spawn(this.mcPath, args, { stdio: ['ignore', 'pipe', 'pipe'] });
       
       let objectCount = 0;
       let totalSize = 0;

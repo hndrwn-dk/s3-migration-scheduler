@@ -5,6 +5,20 @@ All notable changes to the S3 Migration Scheduler project will be documented in 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+- The server listens on `127.0.0.1` by default. Set `HOST` to listen elsewhere; the Docker image sets `0.0.0.0` inside the container
+- `docker-compose.yml` publishes port 5000 on this machine only
+- API and WebSocket requests are accepted from the app itself and from the addresses in `FRONTEND_URL`, which can now hold a comma separated list
+- The MinIO client is started directly with an argument list, so prefixes and exclude patterns can contain spaces
+- Alias, bucket, path and migration option values are validated before use
+- Migrations no longer stop after five minutes
+- Docker image moved to Node.js 22
+
+### Removed
+- `POST /api/buckets/test-command`
+
 ## [1.2.0] - 2026-09-30
 
 ### Added

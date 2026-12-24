@@ -12,25 +12,9 @@ router.get('/health', async (req, res) => {
   }
 });
 
-// Test MinIO command execution
-router.post('/test-command', async (req, res) => {
-  try {
-    const { command } = req.body;
-    if (!command) {
-      return res.status(400).json({ success: false, error: 'Command is required' });
-    }
-    
-    const result = await minioClient.testCommand(command);
-    res.json({ success: true, data: result });
-  } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
-  }
-});
-
 // Configure S3 alias
 router.post('/alias', async (req, res) => {
   try {
-    console.log('Alias configuration request body:', req.body);
     const { name, endpoint, accessKey, secretKey } = req.body;
 
     // Validate required fields
@@ -48,37 +32,13 @@ router.post('/alias', async (req, res) => {
       });
     }
 
-    // Validate endpoint format
-    if (!endpoint.startsWith('http://') && !endpoint.startsWith('https://')) {
-      return res.status(400).json({
-        success: false,
-        error: 'Endpoint must start with http:// or https://'
-      });
-    }
-
-    // Validate alias name format
-    if (!/^[a-zA-Z0-9_-]+$/.test(name)) {
-      return res.status(400).json({
-        success: false,
-        error: 'Alias name can only contain letters, numbers, hyphens, and underscores'
-      });
-    }
-
-    // Validate alias name length
-    if (name.length < 1 || name.length > 63) {
-      return res.status(400).json({
-        success: false,
-        error: 'Alias name must be between 1 and 63 characters'
-      });
-    }
-
-    console.log(`Attempting to configure alias: ${name} -> ${endpoint}`);
+    console.log('Attempting to configure alias');
     const result = await minioClient.configureAlias(name, endpoint, accessKey, secretKey);
-    console.log('Alias configuration successful:', result);
+    console.log('Alias configuration successful');
     res.json({ success: true, data: result });
   } catch (error) {
     console.error('Alias configuration error:', error);
-    res.status(500).json({ success: false, error: error.message });
+    res.status(error.status || 500).json({ success: false, error: error.message });
   }
 });
 
@@ -98,7 +58,7 @@ router.get('/list/:aliasName', async (req, res) => {
     res.json({ success: true, data: buckets });
   } catch (error) {
     console.error('List buckets error:', error);
-    res.status(500).json({ success: false, error: error.message });
+    res.status(error.status || 500).json({ success: false, error: error.message });
   }
 });
 
@@ -118,7 +78,7 @@ router.get('/info/:aliasName/:bucketName', async (req, res) => {
     res.json({ success: true, data: bucketInfo });
   } catch (error) {
     console.error('Get bucket info error:', error);
-    res.status(500).json({ success: false, error: error.message });
+    res.status(error.status || 500).json({ success: false, error: error.message });
   }
 });
 
@@ -181,7 +141,7 @@ router.get('/analyze/:aliasName/:bucketName', async (req, res) => {
     res.json({ success: true, data: analysis });
   } catch (error) {
     console.error('Bucket analysis error:', error);
-    res.status(500).json({ success: false, error: error.message });
+    res.status(error.status || 500).json({ success: false, error: error.message });
   }
 });
 

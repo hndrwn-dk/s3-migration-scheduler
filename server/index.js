@@ -12,14 +12,18 @@ const migrationRoutes = require('./routes/migration');
 const bucketsRoutes = require('./routes/buckets');
 const { createAiRouter } = require('./routes/ai');
 const { initializeWebSocket } = require('./services/websocket');
+const { createRequestGuard, parseAllowedOrigins, resolveListenHost } = require('./services/requestGuard');
 
 const app = express();
 const server = http.createServer(app);
+const allowedOrigins = parseAllowedOrigins(process.env.FRONTEND_URL);
+const requestGuard = createRequestGuard({ allowedOrigins });
 
 // Security middleware
 app.use(helmet());
+app.use(requestGuard.middleware);
 app.use(cors({
-  origin: process.env.FRONTEND_URL || 'http://localhost:3000',
+  origin: allowedOrigins,
   credentials: true
 }));
 
@@ -32,7 +36,6 @@ app.use(limiter);
 
 // Body parsing middleware
 app.use(express.json({ limit: '10mb' }));
-app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
 // API routes
 app.use('/api/migration', migrationRoutes);
@@ -83,7 +86,7 @@ app.use((req, res) => {
 });
 
 // Initialize WebSocket server
-const wss = initializeWebSocket(server);
+const wss = initializeWebSocket(server, { verifyClient: requestGuard.verifyClient });
 
 // Fix any stuck migrations from previous server shutdown
 const database = require('./services/database');
@@ -95,9 +98,10 @@ cronScheduler.start();
 console.log('Cron migration scheduler initialized');
 
 const PORT = process.env.PORT || 5000;
+const HOST = resolveListenHost();
 
-server.listen(PORT, () => {
-  console.log(`Server running on port ${PORT}`);
+server.listen(PORT, HOST, () => {
+  console.log(`Server running on port ${PORT} (${HOST})`);
   console.log(`Dashboard available at http://localhost:${PORT}`);
   console.log(`WebSocket server initialized`);
 });

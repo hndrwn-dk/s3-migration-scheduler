@@ -1,21 +1,15 @@
-const { spawn, exec } = require('child_process');
+const { spawn } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 const EventEmitter = require('events');
 const database = require('./database');
+const { assertS3Path } = require('./mcCommand');
 
 class StreamingReconciliation extends EventEmitter {
   constructor() {
     super();
     this.activeReconciliations = new Map();
-    this.mcPath = process.env.MC_PATH || 'mc';
-  }
-
-  quoteMcPath() {
-    if (this.mcPath.includes(' ')) {
-      return `"${this.mcPath}"`;
-    }
-    return this.mcPath;
+    this.mcPath = (process.env.MC_PATH || 'mc').replace(/^"(.*)"$/, '$1');
   }
 
   /**
@@ -166,8 +160,8 @@ class StreamingReconciliation extends EventEmitter {
     return new Promise((resolve, reject) => {
       console.log(`🔄 Starting ${bucketType} inventory stream: ${bucketPath}`);
       
-      const command = `${this.quoteMcPath()} ls ${bucketPath} --recursive --json`;
-      const process = spawn('sh', ['-c', command], {
+      const args = ['ls', assertS3Path(bucketPath), '--recursive', '--json'];
+      const process = spawn(this.mcPath, args, {
         stdio: ['ignore', 'pipe', 'pipe']
       });
 

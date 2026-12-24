@@ -99,7 +99,7 @@ services:
     image: hndrwn/s3-migration-scheduler:latest
     container_name: s3-migration-scheduler
     ports:
-      - "5000:5000"
+      - "127.0.0.1:5000:5000"
     environment:
       - NODE_ENV=production
       - PORT=5000
@@ -131,7 +131,8 @@ volumes:
 # Core Configuration
 NODE_ENV=production              # Required for frontend serving
 PORT=5000                       # Application port
-FRONTEND_URL=http://localhost:5000  # Frontend URL
+FRONTEND_URL=http://localhost:5000  # Address the app is opened at; comma separated for several
+HOST=0.0.0.0                    # Listen address (image default; 127.0.0.1 outside Docker)
 
 # Migration Settings
 MAX_CONCURRENT_MIGRATIONS=5      # Maximum concurrent migrations
