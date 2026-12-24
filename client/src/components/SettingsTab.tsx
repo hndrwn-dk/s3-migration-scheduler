@@ -133,7 +133,9 @@ const SettingsTab: React.FC = () => {
             className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500"
           />
           {settings?.keyHint && (
-            <p className="mt-2 text-xs text-gray-500">Saved key hint: {settings.keyHint}</p>
+            <p className="mt-2 text-xs text-gray-500">
+              Saved key hint: {settings.keyHint}. Enter the key again if you change the base URL to another server.
+            </p>
           )}
         </div>
 
