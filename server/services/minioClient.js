@@ -21,6 +21,9 @@ const {
 // thousand objects.
 const LISTING_MAX_BUFFER = 256 * 1024 * 1024;
 
+// Buckets with more objects than this use the large-scale reconciliation.
+const LARGE_SCALE_THRESHOLD = 100000;
+
 class MinioClientService {
   constructor() {
     // Detect MinIO client path
@@ -838,7 +841,7 @@ class MinioClientService {
     try {
       // Estimate migration size to determine reconciliation strategy
       const estimatedSize = await this.estimateMigrationSize(migration.config.source);
-      const isLargeScale = estimatedSize.estimatedObjects > 100000; // 100K+ objects = large scale
+      const isLargeScale = estimatedSize.estimatedObjects > LARGE_SCALE_THRESHOLD;
 
       console.log(`🔍 Migration size estimate: ${estimatedSize.estimatedObjects} objects, ${this.formatBytes(estimatedSize.estimatedSize)}`);
       console.log(`📊 Using ${isLargeScale ? 'LARGE-SCALE' : 'TRADITIONAL'} reconciliation strategy`);
@@ -2089,7 +2092,7 @@ class MinioClientService {
    * @param {number} maxSampleObjects - Maximum objects to sample for estimation
    * @returns {Object} Estimation results with object count, size, and method used
    */
-  async estimateMigrationSize(bucketPath, maxSampleObjects = 10000) {
+  async estimateMigrationSize(bucketPath, maxSampleObjects = LARGE_SCALE_THRESHOLD + 1) {
     console.log(`🔍 Estimating migration size for: ${bucketPath}`);
     
     // Initialize cache if not exists
@@ -2151,34 +2154,31 @@ class MinioClientService {
         }
         
         try {
-          // Parse summarize output
+          // The output ends with "Total Size: 500.5 GiB" and "Total Objects: 2500000".
+          // Look at the end only: object names above it can contain any text.
           const lines = stdout.trim().split('\n');
-          const summaryLine = lines.find(line => line.includes('Total:'));
-          
-          if (summaryLine) {
-            // Example: "Total: 2500000 objects, 500.5 GiB"
-            const objectMatch = summaryLine.match(/(\d+)\s+objects?/i);
-            const sizeMatch = summaryLine.match(/(\d+(?:\.\d+)?)\s*([KMGT]?iB?)/i);
-            
-            if (objectMatch) {
-              const objectCount = parseInt(objectMatch[1]);
-              const sizeBytes = sizeMatch ? this.parseSizeWithUnit(sizeMatch[1], sizeMatch[2]) : 0;
+          const summary = lines.slice(-2).join('\n');
+          const objectMatch = summary.match(/^Total Objects:\s*(\d+)\s*$/m);
+          const sizeMatch = summary.match(/^Total Size:\s*(\d+(?:\.\d+)?)\s*([KMGT]?i?B)\s*$/m);
+
+          if (objectMatch) {
+            const objectCount = parseInt(objectMatch[1]);
+            const sizeBytes = sizeMatch ? this.parseSizeWithUnit(sizeMatch[1], sizeMatch[2]) : 0;
               
-              console.log(`✅ Quick stats success: ${objectCount} objects, ${this.formatBytes(sizeBytes)}`);
+            console.log(`✅ Quick stats success: ${objectCount} objects, ${this.formatBytes(sizeBytes)}`);
               
-              resolve({
-                estimatedObjects: objectCount,
-                estimatedSize: sizeBytes,
-                method: 'quick-summarize',
-                reliable: true,
-                duration: '1-3 seconds'
-              });
-              return;
-            }
+            resolve({
+              estimatedObjects: objectCount,
+              estimatedSize: sizeBytes,
+              method: 'quick-summarize',
+              reliable: true,
+              duration: '1-3 seconds'
+            });
+            return;
           }
           
           // Fallback to line counting if summarize format is unexpected
-          const lineCount = lines.filter(line => line.trim() && !line.includes('Total:')).length;
+          const lineCount = lines.filter(line => line.trim()).length;
           console.log(`📊 Quick stats fallback: ${lineCount} lines counted`);
           
           resolve({
@@ -2252,7 +2252,7 @@ class MinioClientService {
                 totalSize += objectInfo.size || 0;
                 
                 // Early detection of large-scale migration
-                if (objectCount > 100000) {
+                if (objectCount > LARGE_SCALE_THRESHOLD) {
                   estimationComplete = true;
                   clearTimeout(timeout);
                   process.kill();

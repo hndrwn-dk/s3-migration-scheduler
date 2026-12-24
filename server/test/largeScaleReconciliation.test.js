@@ -5,8 +5,9 @@ const path = require('path');
 const test = require('node:test');
 const Database = require('better-sqlite3');
 
-// Stand in for mc with Node itself, as in reconciliationFailure.test.js. Every
-// run reports 200,000 objects up front so that it takes the large-scale path.
+// Stand in for mc with Node itself, as in reconciliationFailure.test.js. The
+// summary reports 200,000 objects, so that runs take the large-scale path,
+// unless a test provides its own.
 const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mc-large-scale-'));
 const dataDir = path.join(tmpDir, 'data');
 const preload = path.join(tmpDir, 'fake-mc.js').replace(/\\/g, '/');
@@ -16,7 +17,10 @@ fs.writeFileSync(preload, `
   const path = require('path');
   const args = process.argv.slice(1);
   if (args.includes('--summarize')) {
-    fs.writeFileSync(1, 'Total: 200000 objects, 1 GiB\\n');
+    const summary = path.join(process.env.FAKE_MC_DIR, 'summary');
+    fs.writeFileSync(1, fs.existsSync(summary)
+      ? fs.readFileSync(summary)
+      : '\\nTotal Size: 1 GiB\\nTotal Objects: 200000\\n');
   } else {
     const side = args[1].startsWith('source-aws/') ? 'source' : 'destination';
     fs.writeFileSync(1, fs.readFileSync(path.join(process.env.FAKE_MC_DIR, side)));
@@ -59,6 +63,8 @@ test.beforeEach((t) => {
   t.mock.method(console, 'log', () => {});
   t.mock.method(console, 'warn', () => {});
   t.mock.method(console, 'error', () => {});
+  minioClient.estimationCache = undefined;
+  fs.rmSync(path.join(tmpDir, 'summary'), { force: true });
 });
 test.after(() => fs.rmSync(tmpDir, { recursive: true, force: true }));
 
@@ -105,6 +111,39 @@ test('matching listings of more than 100,000 objects verify', async () => {
     differencesFound: false
   });
   assert.strictEqual(migration.reconciliation.stats.perfectMatches, count);
+});
+
+// More text than the summary command may return, as for a real large bucket.
+const LONG_SUMMARY = '[2026-01-01 00:00:00 UTC]     2B STANDARD object.txt\n'.repeat(25000);
+
+test('a bucket with too many objects to summarize takes the large-scale path', async () => {
+  fs.writeFileSync(path.join(tmpDir, 'summary'), LONG_SUMMARY);
+  const listing = toLines(numbered(100500));
+  const migration = await reconcile(listing, listing);
+  assertVerified(migration);
+  assert.strictEqual(migration.reconciliation.stats?.perfectMatches, 100500);
+});
+
+test('a bucket below the limit is counted exactly', async () => {
+  fs.writeFileSync(path.join(tmpDir, 'summary'), LONG_SUMMARY);
+  fs.writeFileSync(path.join(tmpDir, 'source'), toLines(numbered(30000)));
+  const estimate = await minioClient.estimateMigrationSize('source-aws/bucket');
+  assert.strictEqual(estimate.estimatedObjects, 30000);
+  assert.strictEqual(estimate.estimatedSize, 60000);
+});
+
+test('the totals come from the last lines of the summary, not from object names', async () => {
+  fs.writeFileSync(path.join(tmpDir, 'summary'), [
+    '[2026-01-01 00:00:00 UTC]     2B STANDARD Total: 500000 objects',
+    '[2026-01-01 00:00:00 UTC] 1.5KiB STANDARD a.txt',
+    '',
+    'Total Size: 1.5 KiB',
+    'Total Objects: 2',
+    ''
+  ].join('\n'));
+  const estimate = await minioClient.estimateMigrationSize('source-aws/bucket');
+  assert.strictEqual(estimate.estimatedObjects, 2);
+  assert.strictEqual(estimate.estimatedSize, 1536);
 });
 
 const same = file('same.txt');

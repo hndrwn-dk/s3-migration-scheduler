@@ -166,7 +166,7 @@ test('a listing larger than one megabyte is counted in full', async () => {
 
 test('a failed listing during large-scale reconciliation is never verified', async () => {
   const migration = await reconcile({
-    summarize: { stdout: 'Total: 200000 objects, 1 GiB\n' },
+    summarize: { stdout: '\nTotal Size: 1 GiB\nTotal Objects: 200000\n' },
     [`ls ${DESTINATION}`]: { code: 1, stdout: ACCESS_DENIED }
   });
   assertFailed(migration, /destination inventory failed: Unable to list folder\. Access Denied\./);
