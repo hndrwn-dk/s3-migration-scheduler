@@ -29,12 +29,12 @@ require.cache[databaseFile] = {
   filename: databaseFile,
   loaded: true,
   exports: {
+    dbPath: path.join(tmpDir, 'migrations.db'),
     importFromJSON: () => 0,
     cleanupInvalidMigrations() {},
     getAllMigrations: () => [],
     insertMigration() {},
-    updateMigration() {},
-    run() {}
+    updateMigration() {}
   }
 };
 

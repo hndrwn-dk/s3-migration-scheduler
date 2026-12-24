@@ -19,6 +19,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - A migration is marked `failed`, with the MinIO client's message, when its buckets cannot be listed or compared after the copy. It was marked `verified` before
 - Buckets with more than a few thousand objects are counted in full during reconciliation
+- Large-scale reconciliation runs to the end and reports missing, extra and changed objects. It stopped with an error at the start before
+- A listing or database error during large-scale reconciliation marks the migration `failed`
 
 ### Removed
 - `POST /api/buckets/test-command`

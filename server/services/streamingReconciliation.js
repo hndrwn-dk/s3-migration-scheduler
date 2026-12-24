@@ -2,13 +2,20 @@ const { spawn } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 const EventEmitter = require('events');
+const Database = require('better-sqlite3');
 const database = require('./database');
 const { assertS3Path, readMcErrorLine } = require('./mcCommand');
+
+const COMPARE_BATCH_SIZE = 5000;
+
+// Lets requests and progress updates through between batches of database work.
+const nextTurn = () => new Promise((resolve) => setImmediate(resolve));
 
 class StreamingReconciliation extends EventEmitter {
   constructor() {
     super();
     this.activeReconciliations = new Map();
+    this.openInventories = new Set();
     this.mcPath = (process.env.MC_PATH || 'mc').replace(/^"(.*)"$/, '$1');
   }
 
@@ -28,6 +35,7 @@ class StreamingReconciliation extends EventEmitter {
     console.log(`🔄 Starting large-scale reconciliation for migration ${migration.id}`);
     console.log(`📊 Configuration: chunkSize=${chunkSize}, maxConcurrent=${maxConcurrentChunks}`);
 
+    let inventory = null;
     try {
       // Initialize reconciliation state
       migration.reconciliation = {
@@ -60,13 +68,13 @@ class StreamingReconciliation extends EventEmitter {
       this.activeReconciliations.set(migration.id, migration);
       
       // Create reconciliation database
-      await this.initializeReconciliationDatabase(migration.id);
+      inventory = this.openInventory(migration.id);
       
       // Phase 1: Streaming inventory collection
-      await this.collectStreamingInventory(migration);
+      await this.collectStreamingInventory(migration, inventory);
       
       // Phase 2: Chunked comparison
-      await this.performChunkedComparison(migration);
+      await this.performChunkedComparison(migration, inventory);
       
       // Phase 3: Generate final report
       await this.generateReconciliationReport(migration);
@@ -81,6 +89,8 @@ class StreamingReconciliation extends EventEmitter {
       migration.reconciliation.status = 'failed';
       migration.reconciliation.error = error.message;
       migration.reconciliation.endTime = new Date().toISOString();
+    } finally {
+      if (inventory) this.closeInventory(migration.id, inventory);
     }
 
     // Emit completion event
@@ -90,79 +100,110 @@ class StreamingReconciliation extends EventEmitter {
   }
 
   /**
-   * Initialize SQLite database for efficient object tracking
+   * Path of a reconciliation file, next to the main database
    */
-  async initializeReconciliationDatabase(migrationId) {
-    const dbPath = path.join(process.cwd(), 'data', `reconciliation_${migrationId}.db`);
-    
-    // Create reconciliation-specific database
-    database.run(`
-      CREATE TABLE IF NOT EXISTS object_inventory_${migrationId} (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        bucket_type TEXT NOT NULL,
-        object_key TEXT NOT NULL,
-        size INTEGER NOT NULL,
-        etag TEXT,
-        last_modified TEXT,
-        chunk_id INTEGER,
-        processed_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-        metadata TEXT DEFAULT '{}',
-        UNIQUE(bucket_type, object_key)
-      )
-    `);
+  dataFile(prefix, migrationId, extension) {
+    if (typeof migrationId !== 'string' || !/^[A-Za-z0-9_-]+$/.test(migrationId)) {
+      const error = new Error('Migration id is not valid');
+      error.status = 400;
+      throw error;
+    }
+    return path.join(path.dirname(database.dbPath), `${prefix}_${migrationId}.${extension}`);
+  }
 
-    database.run(`
-      CREATE INDEX IF NOT EXISTS idx_object_key_${migrationId} 
-      ON object_inventory_${migrationId}(object_key, bucket_type)
-    `);
+  /**
+   * Create the temporary SQLite file that holds both listings during one run
+   */
+  openInventory(migrationId) {
+    if (this.openInventories.has(migrationId)) {
+      throw new Error('A reconciliation is already running for this migration');
+    }
 
-    database.run(`
-      CREATE INDEX IF NOT EXISTS idx_chunk_${migrationId} 
-      ON object_inventory_${migrationId}(chunk_id)
-    `);
+    const dbPath = this.dataFile('reconciliation', migrationId, 'db');
+    this.removeInventoryFile(dbPath);
 
-    database.run(`
-      CREATE TABLE IF NOT EXISTS reconciliation_checkpoints_${migrationId} (
-        checkpoint_type TEXT PRIMARY KEY,
-        last_processed_chunk INTEGER,
-        total_chunks INTEGER,
-        data TEXT DEFAULT '{}',
-        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-      )
-    `);
+    const db = new Database(dbPath);
+    try {
+      // The file is thrown away after the run, so it does not need to survive a crash.
+      db.pragma('journal_mode = MEMORY');
+      db.pragma('synchronous = OFF');
+      db.exec(`
+        CREATE TABLE object_inventory (
+          bucket_type TEXT NOT NULL,
+          object_key TEXT NOT NULL,
+          size INTEGER NOT NULL,
+          etag TEXT NOT NULL,
+          PRIMARY KEY (object_key, bucket_type)
+        ) WITHOUT ROWID
+      `);
+    } catch (error) {
+      db.close();
+      throw error;
+    }
 
-    console.log(`📊 Initialized reconciliation database for migration ${migrationId}`);
+    this.openInventories.add(migrationId);
+    return db;
+  }
+
+  closeInventory(migrationId, db) {
+    this.openInventories.delete(migrationId);
+    try {
+      db.close();
+      this.removeInventoryFile(db.name);
+    } catch (error) {
+      // The next run or a cleanup request removes the file.
+      console.warn(`⚠️ Could not remove ${db.name}:`, error.message);
+    }
+  }
+
+  removeInventoryFile(dbPath) {
+    fs.rmSync(dbPath, { force: true });
+    fs.rmSync(`${dbPath}-journal`, { force: true });
   }
 
   /**
    * Collect inventory using streaming approach to handle millions of objects
    */
-  async collectStreamingInventory(migration) {
+  async collectStreamingInventory(migration, inventory) {
     console.log(`📥 Starting streaming inventory collection for migration ${migration.id}`);
     
     migration.reconciliation.progress.currentPhase = 'inventory_collection';
     migration.reconciliation.status = 'collecting_inventory';
 
-    const promises = [
-      this.streamBucketInventory(migration, 'source', migration.config.source),
-      this.streamBucketInventory(migration, 'destination', migration.config.destination)
-    ];
+    // Wait for both listings to stop, even after a failure, so that nothing is
+    // still writing when the inventory is closed.
+    const stop = new AbortController();
+    let failure = null;
+    await Promise.all(['source', 'destination'].map((bucketType) =>
+      this.streamBucketInventory(migration, bucketType, migration.config[bucketType], inventory, stop.signal)
+        .catch((error) => {
+          failure = failure || error;
+          stop.abort();
+        })
+    ));
+    if (failure) throw failure;
 
-    await Promise.all(promises);
-    
+    const { progress } = migration.reconciliation;
+    const totals = this.getInventoryTotals(inventory);
+    progress.totalSourceObjects = totals.source.objectCount;
+    progress.totalDestinationObjects = totals.destination.objectCount;
+    migration.reconciliation.sourceStats = totals.source;
+    migration.reconciliation.destStats = totals.destination;
+
     console.log(`✅ Inventory collection completed for migration ${migration.id}`);
   }
 
   /**
    * Stream bucket inventory efficiently without loading everything into memory
    */
-  async streamBucketInventory(migration, bucketType, bucketPath) {
+  async streamBucketInventory(migration, bucketType, bucketPath, inventory, signal) {
     return new Promise((resolve, reject) => {
       console.log(`🔄 Starting ${bucketType} inventory stream: ${bucketPath}`);
-      
+
       const args = ['ls', assertS3Path(bucketPath), '--recursive', '--json'];
       const process = spawn(this.mcPath, args, {
-        stdio: ['ignore', 'pipe', 'pipe']
+        stdio: ['ignore', 'pipe', 'pipe'],
+        signal
       });
 
       let buffer = '';
@@ -172,62 +213,63 @@ class StreamingReconciliation extends EventEmitter {
       let currentChunk = [];
       let totalProcessed = 0;
       const chunkSize = migration.reconciliation.config.chunkSize;
+      const progressField = `${bucketType}ObjectsProcessed`;
 
-      process.stdout.on('data', (data) => {
-        buffer += data.toString();
-        const lines = buffer.split('\n');
-        buffer = lines.pop(); // Keep incomplete line
+      const saveChunk = () => {
+        if (currentChunk.length === 0) return;
+        this.processBucketChunk(inventory, bucketType, currentChunk);
+        totalProcessed += currentChunk.length;
+        migration.reconciliation.progress[progressField] = totalProcessed;
+        this.emit('reconciliation:progress', {
+          migrationId: migration.id,
+          phase: 'inventory_collection',
+          bucketType,
+          processed: totalProcessed,
+          chunkId
+        });
+        currentChunk = [];
+        chunkId++;
+      };
 
-        for (const line of lines) {
-          if (line.trim()) {
-            failureReason = failureReason || readMcErrorLine(line);
-            try {
-              const objectInfo = JSON.parse(line);
-              
-              // Only process actual files, not directories
-              if (objectInfo.type === 'file' || objectInfo.size > 0) {
-                currentChunk.push({
-                  bucket_type: bucketType,
-                  object_key: objectInfo.key,
-                  size: objectInfo.size || 0,
-                  etag: objectInfo.etag || '',
-                  last_modified: objectInfo.lastModified || new Date().toISOString(),
-                  chunk_id: chunkId,
-                  metadata: JSON.stringify({
-                    type: objectInfo.type,
-                    url: objectInfo.url || ''
-                  })
-                });
+      const readLine = (line) => {
+        if (!line.trim()) return;
+        const mcError = readMcErrorLine(line);
+        if (mcError) throw new Error(mcError);
 
-                if (currentChunk.length >= chunkSize) {
-                  this.processBucketChunk(migration.id, currentChunk);
-                  totalProcessed += currentChunk.length;
-                  
-                  // Update progress
-                  if (bucketType === 'source') {
-                    migration.reconciliation.progress.sourceObjectsProcessed = totalProcessed;
-                  } else {
-                    migration.reconciliation.progress.destinationObjectsProcessed = totalProcessed;
-                  }
-
-                  this.emit('reconciliation:progress', {
-                    migrationId: migration.id,
-                    phase: 'inventory_collection',
-                    bucketType,
-                    processed: totalProcessed,
-                    chunkId
-                  });
-
-                  currentChunk = [];
-                  chunkId++;
-                }
-              }
-            } catch (parseError) {
-              console.warn(`⚠️ Skipping invalid JSON line in ${bucketType} inventory:`, line);
-            }
-          }
+        let objectInfo;
+        try {
+          objectInfo = JSON.parse(line);
+        } catch (parseError) {
+          // Skipping the line would leave an object out of the comparison.
+          throw new Error(`could not read listing line: ${line.slice(0, 200)}`);
         }
-      });
+
+        // Only process actual files, not directories
+        if (objectInfo.type === 'file' || objectInfo.size > 0) {
+          currentChunk.push(objectInfo);
+          if (currentChunk.length >= chunkSize) saveChunk();
+        }
+      };
+
+      // Errors thrown in a stream handler would stop the server, so keep the
+      // first one and report it once the process has closed.
+      const attempt = (work) => {
+        if (failureReason) return;
+        try {
+          work();
+        } catch (error) {
+          failureReason = error.message;
+          process.kill();
+        }
+      };
+
+      // Decode as a stream: a character can be split between two reads.
+      process.stdout.setEncoding('utf8');
+      process.stdout.on('data', (data) => attempt(() => {
+        const lines = (buffer + data).split('\n');
+        buffer = lines.pop(); // Keep incomplete line
+        lines.forEach(readLine);
+      }));
 
       process.stderr.on('data', (data) => {
         const error = data.toString();
@@ -236,24 +278,15 @@ class StreamingReconciliation extends EventEmitter {
       });
 
       process.on('close', (code) => {
-        // Process remaining objects in buffer
-        if (currentChunk.length > 0) {
-          this.processBucketChunk(migration.id, currentChunk);
-          totalProcessed += currentChunk.length;
-          
-          if (bucketType === 'source') {
-            migration.reconciliation.progress.sourceObjectsProcessed = totalProcessed;
-            migration.reconciliation.progress.totalSourceObjects = totalProcessed;
-          } else {
-            migration.reconciliation.progress.destinationObjectsProcessed = totalProcessed;
-            migration.reconciliation.progress.totalDestinationObjects = totalProcessed;
-          }
-        }
+        attempt(() => {
+          // A failed listing can stop in the middle of a line.
+          if (code === 0 || readMcErrorLine(buffer)) readLine(buffer);
+          if (code === 0) saveChunk();
+        });
 
-        
         if (code === 0 && !failureReason) {
-          console.log(`✅ ${bucketType} inventory completed: ${totalProcessed} objects in ${chunkId + 1} chunks`);
-          resolve({ totalObjects: totalProcessed, totalChunks: chunkId + 1 });
+          console.log(`✅ ${bucketType} inventory completed: ${totalProcessed} objects in ${chunkId} chunks`);
+          resolve({ totalObjects: totalProcessed, totalChunks: chunkId });
         } else {
           const reason = failureReason || stderrText.trim() || `mc exited with code ${code}`;
           reject(new Error(`${bucketType} inventory failed: ${reason}`));
@@ -261,178 +294,145 @@ class StreamingReconciliation extends EventEmitter {
       });
 
       process.on('error', (error) => {
+        // After a stop request, 'close' follows once the process has ended.
+        if (error.name === 'AbortError') return;
         console.error(`❌ ${bucketType} inventory process error:`, error);
-        reject(error);
+        reject(new Error(`${bucketType} inventory failed: ${error.message}`));
       });
     });
   }
 
   /**
-   * Process a chunk of bucket objects into the database
+   * Save a chunk of listed objects. Any database error reaches the caller.
    */
-  processBucketChunk(migrationId, chunk) {
-    if (chunk.length === 0) return;
+  processBucketChunk(inventory, bucketType, chunk) {
+    const insert = inventory.prepare(`
+      INSERT OR REPLACE INTO object_inventory (bucket_type, object_key, size, etag)
+      VALUES (?, ?, ?, ?)
+    `);
+    // One row per statement keeps clear of SQLite's bound-variable limit.
+    inventory.transaction(() => {
+      for (const object of chunk) {
+        insert.run(bucketType, object.key, object.size || 0, object.etag || '');
+      }
+    })();
+  }
 
-    const placeholders = chunk.map(() => '(?, ?, ?, ?, ?, ?, ?, ?)').join(', ');
-    const values = chunk.flatMap(obj => [
-      obj.bucket_type,
-      obj.object_key,
-      obj.size,
-      obj.etag,
-      obj.last_modified,
-      obj.chunk_id,
-      new Date().toISOString(),
-      obj.metadata
-    ]);
-
-    const query = `
-      INSERT OR REPLACE INTO object_inventory_${migrationId} 
-      (bucket_type, object_key, size, etag, last_modified, chunk_id, processed_at, metadata)
-      VALUES ${placeholders}
-    `;
-
-    try {
-      database.run(query, values);
-    } catch (error) {
-      console.error(`❌ Failed to insert chunk into database:`, error);
+  getInventoryTotals(inventory) {
+    const totals = {
+      source: { objectCount: 0, totalSize: 0 },
+      destination: { objectCount: 0, totalSize: 0 }
+    };
+    const rows = inventory.prepare(`
+      SELECT bucket_type, COUNT(*) AS objectCount, SUM(size) AS totalSize
+      FROM object_inventory
+      GROUP BY bucket_type
+    `).all();
+    for (const { bucket_type: bucketType, objectCount, totalSize } of rows) {
+      totals[bucketType] = { objectCount, totalSize };
     }
+    return totals;
   }
 
   /**
    * Perform chunked comparison using database queries instead of in-memory operations
    */
-  async performChunkedComparison(migration) {
+  async performChunkedComparison(migration, inventory) {
     console.log(`🔍 Starting chunked comparison for migration ${migration.id}`);
-    
-    migration.reconciliation.progress.currentPhase = 'comparison';
+
+    const { progress, stats } = migration.reconciliation;
+    progress.currentPhase = 'comparison';
     migration.reconciliation.status = 'comparing';
 
-    // Get total number of unique object keys for progress tracking
-    const totalUniqueObjects = database.get(`
-      SELECT COUNT(DISTINCT object_key) as total
-      FROM object_inventory_${migration.id}
-    `).total;
+    const total = inventory.prepare(`
+      SELECT COUNT(DISTINCT object_key) AS total FROM object_inventory
+    `).get().total;
+    console.log(`📊 Total unique objects to compare: ${total}`);
 
-    console.log(`📊 Total unique objects to compare: ${totalUniqueObjects}`);
+    const counters = {
+      missing: 'missingInDestination',
+      extra: 'missingInSource',
+      'size-differs': 'sizeMismatches',
+      differs: 'contentMismatches',
+      match: 'perfectMatches'
+    };
 
-    const batchSize = 5000; // Process 5000 unique keys at a time
-    let offset = 0;
-    let processedObjects = 0;
+    // Kept apart until the end: progress updates send the whole reconciliation.
+    const differences = [];
+    let processed = 0;
+    let lastKey = null;
 
     while (true) {
-      const differences = await this.compareObjectBatch(migration.id, offset, batchSize);
-      
-      if (differences.length === 0) {
-        break; // No more objects to process
+      const rows = this.compareObjectBatch(inventory, lastKey, COMPARE_BATCH_SIZE);
+      if (rows.length === 0) break;
+
+      for (const row of rows) {
+        stats[counters[row.status]]++;
+        if (row.status !== 'match') {
+          // Same shape as the differences found by mc diff.
+          differences.push({
+            path: row.object_key,
+            status: row.status,
+            sourceSize: row.source_size || 0,
+            targetSize: row.dest_size || 0,
+            sourceEtag: row.source_etag || '',
+            targetEtag: row.dest_etag || ''
+          });
+        }
       }
 
-      // Update reconciliation stats
-      differences.forEach(diff => {
-        switch (diff.status) {
-          case 'missing_in_destination':
-            migration.reconciliation.stats.missingInDestination++;
-            migration.reconciliation.differences.push({
-              type: 'missing',
-              location: 'destination',
-              path: diff.object_key,
-              sourceSize: diff.source_size,
-              sourceEtag: diff.source_etag
-            });
-            break;
-          case 'missing_in_source':
-            migration.reconciliation.stats.missingInSource++;
-            migration.reconciliation.differences.push({
-              type: 'extra',
-              location: 'destination',
-              path: diff.object_key,
-              destSize: diff.dest_size,
-              destEtag: diff.dest_etag
-            });
-            break;
-          case 'size_mismatch':
-            migration.reconciliation.stats.sizeMismatches++;
-            migration.reconciliation.differences.push({
-              type: 'size_mismatch',
-              path: diff.object_key,
-              sourceSize: diff.source_size,
-              destSize: diff.dest_size,
-              sourceEtag: diff.source_etag,
-              destEtag: diff.dest_etag
-            });
-            break;
-          case 'content_mismatch':
-            migration.reconciliation.stats.contentMismatches++;
-            migration.reconciliation.differences.push({
-              type: 'content_mismatch',
-              path: diff.object_key,
-              sourceSize: diff.source_size,
-              destSize: diff.dest_size,
-              sourceEtag: diff.source_etag,
-              destEtag: diff.dest_etag
-            });
-            break;
-          case 'match':
-            migration.reconciliation.stats.perfectMatches++;
-            break;
-        }
-      });
+      processed += rows.length;
+      lastKey = rows[rows.length - 1].object_key;
+      progress.chunksCompleted++;
 
-      processedObjects += differences.length;
-      migration.reconciliation.progress.chunksCompleted++;
-
-      // Emit progress update
       this.emit('reconciliation:progress', {
         migrationId: migration.id,
         phase: 'comparison',
-        processed: processedObjects,
-        total: totalUniqueObjects,
-        percentage: Math.round((processedObjects / totalUniqueObjects) * 100)
+        processed,
+        total,
+        percentage: Math.round((processed / total) * 100)
       });
-
-      offset += batchSize;
+      await nextTurn();
     }
 
-    console.log(`✅ Comparison completed for migration ${migration.id}: ${processedObjects} objects processed`);
+    migration.reconciliation.differences = differences;
+    console.log(`✅ Comparison completed for migration ${migration.id}: ${processed} objects processed`);
   }
 
   /**
-   * Compare a batch of objects using efficient SQL queries
+   * Compare the next batch of object keys after lastKey. ETags are compared only
+   * when both are plain hashes: a multipart ETag depends on how the object was
+   * uploaded, so it can differ between identical copies.
    */
-  async compareObjectBatch(migrationId, offset, batchSize) {
-    const query = `
-      SELECT 
-        COALESCE(s.object_key, d.object_key) as object_key,
-        CASE 
-          WHEN s.object_key IS NULL THEN 'missing_in_source'
-          WHEN d.object_key IS NULL THEN 'missing_in_destination' 
-          WHEN s.size != d.size THEN 'size_mismatch'
-          WHEN s.etag != d.etag THEN 'content_mismatch'
+  compareObjectBatch(inventory, lastKey, batchSize) {
+    return inventory.prepare(`
+      SELECT
+        keys.object_key,
+        CASE
+          WHEN s.object_key IS NULL THEN 'extra'
+          WHEN d.object_key IS NULL THEN 'missing'
+          WHEN s.size != d.size THEN 'size-differs'
+          WHEN s.etag != d.etag
+            AND length(s.etag) = 32 AND length(d.etag) = 32 THEN 'differs'
           ELSE 'match'
-        END as status,
-        s.size as source_size,
-        d.size as dest_size,
-        s.etag as source_etag,
-        d.etag as dest_etag,
-        s.last_modified as source_modified,
-        d.last_modified as dest_modified
+        END AS status,
+        s.size AS source_size,
+        d.size AS dest_size,
+        s.etag AS source_etag,
+        d.etag AS dest_etag
       FROM (
-        SELECT DISTINCT object_key 
-        FROM object_inventory_${migrationId}
+        SELECT DISTINCT object_key
+        FROM object_inventory
+        ${lastKey === null ? '' : 'WHERE object_key > @lastKey'}
         ORDER BY object_key
-        LIMIT ${batchSize} OFFSET ${offset}
+        LIMIT @batchSize
       ) keys
-      LEFT JOIN object_inventory_${migrationId} s 
+      LEFT JOIN object_inventory s
         ON s.object_key = keys.object_key AND s.bucket_type = 'source'
-      LEFT JOIN object_inventory_${migrationId} d 
+      LEFT JOIN object_inventory d
         ON d.object_key = keys.object_key AND d.bucket_type = 'destination'
-    `;
-
-    try {
-      return database.all(query);
-    } catch (error) {
-      console.error(`❌ Failed to compare object batch:`, error);
-      return [];
-    }
+      ORDER BY keys.object_key
+    `).all({ lastKey, batchSize });
   }
 
   /**
@@ -473,7 +473,7 @@ class StreamingReconciliation extends EventEmitter {
     };
 
     // Save report to file
-    const reportPath = path.join(process.cwd(), 'data', `reconciliation_report_${migration.id}.json`);
+    const reportPath = this.dataFile('reconciliation_report', migration.id, 'json');
     fs.writeFileSync(reportPath, JSON.stringify(report, null, 2));
 
     migration.reconciliation.reportPath = reportPath;
@@ -556,18 +556,16 @@ class StreamingReconciliation extends EventEmitter {
    * Clean up reconciliation resources
    */
   async cleanupReconciliation(migrationId) {
-    try {
-      // Drop temporary tables
-      database.run(`DROP TABLE IF EXISTS object_inventory_${migrationId}`);
-      database.run(`DROP TABLE IF EXISTS reconciliation_checkpoints_${migrationId}`);
-      
-      // Remove from active reconciliations
-      this.activeReconciliations.delete(migrationId);
-      
-      console.log(`🧹 Cleaned up reconciliation resources for migration ${migrationId}`);
-    } catch (error) {
-      console.error(`❌ Failed to cleanup reconciliation for ${migrationId}:`, error);
+    const dbPath = this.dataFile('reconciliation', migrationId, 'db');
+    if (this.openInventories.has(migrationId)) {
+      const error = new Error('Reconciliation is still running');
+      error.status = 409;
+      throw error;
     }
+
+    this.removeInventoryFile(dbPath);
+    this.activeReconciliations.delete(migrationId);
+    console.log(`🧹 Cleaned up reconciliation resources for migration ${migrationId}`);
   }
 
   /**

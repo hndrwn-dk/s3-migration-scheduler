@@ -850,43 +850,37 @@ class MinioClientService {
         console.log(`🚀 Starting large-scale streaming reconciliation for ${estimatedSize.estimatedObjects} objects`);
         
         // Setup progress monitoring
-        streamingReconciliation.on('reconciliation:progress', (progressData) => {
+        const onProgress = (progressData) => {
           if (progressData.migrationId === migration.id) {
-            migration.reconciliation.progress = progressData;
+            // Add to the running totals, which the service still needs.
+            Object.assign(migration.reconciliation.progress, progressData);
             this.broadcastMigrationUpdate(migration);
           }
-        });
-
-        streamingReconciliation.on('reconciliation:complete', (completedMigration) => {
-          if (completedMigration.id === migration.id) {
-            console.log(`✅ Large-scale reconciliation completed for migration ${migration.id}`);
-          }
-        });
+        };
+        streamingReconciliation.on('reconciliation:progress', onProgress);
 
         // Start streaming reconciliation
-        reconciliationResult = await streamingReconciliation.startLargeScaleReconciliation(migration, {
-          chunkSize: Math.min(10000, Math.max(1000, Math.floor(estimatedSize.estimatedObjects / 100))),
-          maxConcurrentChunks: 4,
-          enableCheckpoints: true,
-          skipContentVerification: estimatedSize.estimatedObjects > 1000000 // Skip for 1M+ objects
-        });
+        try {
+          reconciliationResult = await streamingReconciliation.startLargeScaleReconciliation(migration, {
+            chunkSize: Math.min(10000, Math.max(1000, Math.floor(estimatedSize.estimatedObjects / 100))),
+            maxConcurrentChunks: 4,
+            enableCheckpoints: true,
+            skipContentVerification: estimatedSize.estimatedObjects > 1000000 // Skip for 1M+ objects
+          });
+        } finally {
+          streamingReconciliation.off('reconciliation:progress', onProgress);
+        }
 
         // Convert streaming results to legacy format for compatibility
         if (reconciliationResult && reconciliationResult.report) {
-          const report = reconciliationResult.report;
+          const { report, sourceStats, destStats } = reconciliationResult;
           reconciliationResult = {
             differences: migration.reconciliation.differences || [],
-            sourceStats: {
-              objectCount: reconciliationResult.progress.totalSourceObjects,
-              totalSize: estimatedSize.estimatedSize
-            },
-            destStats: {
-              objectCount: reconciliationResult.progress.totalDestinationObjects,
-              totalSize: estimatedSize.estimatedSize
-            },
+            sourceStats,
+            destStats,
             summary: {
-              objectCountMatch: report.summary.perfectMatches === report.summary.totalObjectsCompared,
-              totalSizeMatch: report.breakdown.sizeMismatches === 0,
+              objectCountMatch: sourceStats.objectCount === destStats.objectCount,
+              totalSizeMatch: sourceStats.totalSize === destStats.totalSize,
               differencesFound: report.summary.totalDifferences > 0
             }
           };
@@ -928,9 +922,14 @@ class MinioClientService {
       migration.reconciliation.extraFiles = [];
       migration.reconciliation.sizeDifferences = [];
       
+      // compareDirectories uses "unknown" paths for output it could not read. The
+      // large-scale listing has real object names only, and any name is allowed.
+      const isPlaceholder = (diff) => !isLargeScale &&
+        (diff.path === 'unknown' || diff.path.startsWith('unknown-'));
+
       reconciliationResult.differences.forEach(diff => {
         // Skip invalid differences with unknown paths
-        if (diff.path && diff.path.startsWith('unknown-')) {
+        if (diff.path && isPlaceholder(diff)) {
           return;
         }
         
@@ -962,8 +961,7 @@ class MinioClientService {
       // Count meaningful differences (exclude unknown/invalid ones)
       const meaningfulDifferences = reconciliationResult.differences.filter(diff => 
         diff.path && 
-        !diff.path.startsWith('unknown-') && 
-        diff.path !== 'unknown' &&
+        !isPlaceholder(diff) &&
         (diff.status === 'missing' || diff.status === 'extra' || 
          diff.status === 'newer' || diff.status === 'older' || 
          diff.status === 'size-differs' || diff.status === 'differs' ||

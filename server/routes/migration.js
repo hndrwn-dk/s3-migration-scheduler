@@ -696,7 +696,7 @@ router.delete('/reconciliation/:id/cleanup', async (req, res) => {
     });
   } catch (error) {
     console.error('Error cleaning up reconciliation:', error);
-    res.status(500).json({ 
+    res.status(error.status || 500).json({
       error: 'Failed to cleanup reconciliation resources',
       details: error.message 
     });
