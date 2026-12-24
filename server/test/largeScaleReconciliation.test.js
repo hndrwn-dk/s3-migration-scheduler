@@ -62,12 +62,13 @@ test.beforeEach((t) => {
 });
 test.after(() => fs.rmSync(tmpDir, { recursive: true, force: true }));
 
-async function reconcile(source, destination) {
+async function reconcile(source, destination, logFile) {
   fs.writeFileSync(path.join(tmpDir, 'source'), typeof source === 'string' ? source : toLines(source));
   fs.writeFileSync(path.join(tmpDir, 'destination'), typeof destination === 'string' ? destination : toLines(destination));
   const migration = {
     id: ID,
     status: 'completed',
+    logFile,
     startTime: new Date().toISOString(),
     errors: [],
     stats: { totalObjects: 0, transferredObjects: 0 },
@@ -132,6 +133,26 @@ test('differences beyond the first comparison batch are found', async () => {
   assert.strictEqual(migration.status, 'completed_with_differences');
   assert.strictEqual(migration.reconciliation.missingFiles.length, 3);
   assert.strictEqual(migration.reconciliation.stats.perfectMatches, 11997);
+});
+
+test('a long list of differences is shortened but counted in full', async () => {
+  const logFile = path.join(tmpDir, 'migration.log');
+  const extra = Array.from({ length: 2500 }, (_, i) => file(`extra-${i}`));
+  const migration = await reconcile([same, file('z-missing.txt')], [same, ...extra], logFile);
+  assert.strictEqual(migration.status, 'completed_with_differences');
+  assert.strictEqual(migration.reconciliation.stats.missingInSource, 2500);
+  assert.strictEqual(migration.reconciliation.differencesTruncated, true);
+  assert.strictEqual(migration.reconciliation.extraFiles.length, 1000);
+  assert.deepStrictEqual(migration.reconciliation.missingFiles.map((d) => d.path), ['z-missing.txt']);
+
+  let log = '';
+  for (let i = 0; i < 100 && !log.includes('FINAL BUCKET STATISTICS'); i++) {
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    log = fs.existsSync(logFile) ? fs.readFileSync(logFile, 'utf8') : '';
+  }
+  assert.match(log, /Total differences found: 2501, meaningful: 2501/);
+  assert.match(log, /Extra files \(only in destination\): 2500/);
+  assert.match(log, /first 1000 of each kind/);
 });
 
 test('an object whose name starts with "unknown-" still counts as a difference', async () => {

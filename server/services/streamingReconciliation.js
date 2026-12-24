@@ -8,6 +8,10 @@ const { assertS3Path, readMcErrorLine } = require('./mcCommand');
 
 const COMPARE_BATCH_SIZE = 5000;
 
+// Differences are stored and sent as one JSON text, so millions of them would
+// not fit. The exact numbers are in the reconciliation stats.
+const MAX_LISTED_PER_KIND = 1000;
+
 // Lets requests and progress updates through between batches of database work.
 const nextTurn = () => new Promise((resolve) => setImmediate(resolve));
 
@@ -367,8 +371,8 @@ class StreamingReconciliation extends EventEmitter {
       if (rows.length === 0) break;
 
       for (const row of rows) {
-        stats[counters[row.status]]++;
-        if (row.status !== 'match') {
+        const count = ++stats[counters[row.status]];
+        if (row.status !== 'match' && count <= MAX_LISTED_PER_KIND) {
           // Same shape as the differences found by mc diff.
           differences.push({
             path: row.object_key,
@@ -396,6 +400,7 @@ class StreamingReconciliation extends EventEmitter {
     }
 
     migration.reconciliation.differences = differences;
+    migration.reconciliation.differencesTruncated = processed - stats.perfectMatches > differences.length;
     console.log(`✅ Comparison completed for migration ${migration.id}: ${processed} objects processed`);
   }
 
@@ -589,3 +594,4 @@ class StreamingReconciliation extends EventEmitter {
 }
 
 module.exports = new StreamingReconciliation();
+module.exports.MAX_LISTED_PER_KIND = MAX_LISTED_PER_KIND;

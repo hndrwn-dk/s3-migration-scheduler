@@ -873,7 +873,7 @@ class MinioClientService {
 
         // Convert streaming results to legacy format for compatibility
         if (reconciliationResult && reconciliationResult.report) {
-          const { report, sourceStats, destStats } = reconciliationResult;
+          const { report, stats, sourceStats, destStats } = reconciliationResult;
           reconciliationResult = {
             differences: migration.reconciliation.differences || [],
             sourceStats,
@@ -882,6 +882,13 @@ class MinioClientService {
               objectCountMatch: sourceStats.objectCount === destStats.objectCount,
               totalSizeMatch: sourceStats.totalSize === destStats.totalSize,
               differencesFound: report.summary.totalDifferences > 0
+            },
+            // Exact numbers: the list of differences can be shortened.
+            counts: {
+              total: report.summary.totalDifferences,
+              missing: stats.missingInDestination,
+              extra: stats.missingInSource,
+              size: stats.sizeMismatches
             }
           };
         }
@@ -968,8 +975,14 @@ class MinioClientService {
          (diff.status === 'success' && diff.sourceSize !== diff.targetSize))
       );
       
-      const totalMeaningfulDifferences = meaningfulDifferences.length;
-      console.log(`Total differences found: ${reconciliationResult.differences.length}, meaningful: ${totalMeaningfulDifferences}`);
+      const counts = reconciliationResult.counts || {
+        total: reconciliationResult.differences.length,
+        missing: migration.reconciliation.missingFiles.length,
+        extra: migration.reconciliation.extraFiles.length,
+        size: migration.reconciliation.sizeDifferences.length
+      };
+      const totalMeaningfulDifferences = reconciliationResult.counts ? counts.total : meaningfulDifferences.length;
+      console.log(`Total differences found: ${counts.total}, meaningful: ${totalMeaningfulDifferences}`);
       
       migration.status = totalMeaningfulDifferences === 0 ? 'verified' : 'completed_with_differences';
       
@@ -986,8 +999,8 @@ class MinioClientService {
         console.log(`Updated transferred stats from reconciliation: ${migration.stats.transferredObjects} objects, ${migration.stats.transferredSize} bytes`);
       }
       
-      console.log(`Reconciliation completed: ${reconciliationResult.differences.length} differences found, ${totalMeaningfulDifferences} meaningful`);
-      console.log(`Missing: ${migration.reconciliation.missingFiles.length}, Extra: ${migration.reconciliation.extraFiles.length}, Size: ${migration.reconciliation.sizeDifferences.length}`);
+      console.log(`Reconciliation completed: ${counts.total} differences found, ${totalMeaningfulDifferences} meaningful`);
+      console.log(`Missing: ${counts.missing}, Extra: ${counts.extra}, Size: ${counts.size}`);
       
       // Log reconciliation completion
       if (migration.logFile) {
@@ -1000,14 +1013,18 @@ class MinioClientService {
           logStream.write(`Migration ID: ${migration.id}\n`);
           logStream.write(`Completed at: ${timestamp}\n`);
           logStream.write(`Status: ${migration.status}\n`);
-          logStream.write(`Total differences found: ${reconciliationResult.differences.length}, meaningful: ${totalMeaningfulDifferences}\n\n`);
+          logStream.write(`Total differences found: ${counts.total}, meaningful: ${totalMeaningfulDifferences}\n\n`);
           
           if (totalMeaningfulDifferences > 0) {
             logStream.write(`DIFFERENCE BREAKDOWN:\n`);
-            logStream.write(`  - Missing files (in destination): ${migration.reconciliation.missingFiles.length}\n`);
-            logStream.write(`  - Extra files (only in destination): ${migration.reconciliation.extraFiles.length}\n`);
-            logStream.write(`  - Size differences: ${migration.reconciliation.sizeDifferences.length}\n\n`);
+            logStream.write(`  - Missing files (in destination): ${counts.missing}\n`);
+            logStream.write(`  - Extra files (only in destination): ${counts.extra}\n`);
+            logStream.write(`  - Size differences: ${counts.size}\n\n`);
             
+            if (migration.reconciliation.differencesTruncated) {
+              logStream.write(`Only the first ${streamingReconciliation.MAX_LISTED_PER_KIND} of each kind are listed below.\n\n`);
+            }
+
             // Log detailed differences with full path information
             if (migration.reconciliation.missingFiles.length > 0) {
               logStream.write(`MISSING FILES (present in source but not in destination):\n`);
