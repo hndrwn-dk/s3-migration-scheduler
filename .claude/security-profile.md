@@ -1,0 +1,24 @@
+# Security profile
+
+- **Project type:** web-backend | web-frontend | desktop
+- **Repo visibility:** public  (scans re-check with `gh`; this is the fallback)
+- **One-line purpose:** Schedule, run and reconcile S3 bucket migrations by driving the MinIO client (`mc`) from a web UI or Electron desktop app.
+- **Trust boundaries / attackers:**
+  - Browser to local Express API, including other sites open in the same browser.
+  - Other machines on the network when the server is configured to listen beyond this machine.
+  - S3 endpoints and the object names, sizes and errors they return.
+  - The configured OpenAI-compatible AI provider and its responses.
+- **Extra attack surfaces to prioritise:**
+  - Child processes: `mc` arguments, and the Electron main process starting the server.
+  - WebSocket and server-sent event streams.
+  - Report download and per-migration SQL tables.
+  - Electron window, preload bridge and external links.
+  - Binary downloads in the `Dockerfile` and setup scripts.
+- **Sensitive data handled:** S3 access and secret keys, AI provider API key, bucket and object names, migration logs
+- **Private dependencies not in this repo:** none
+- **Exclude paths:** client/build/, electron-app/dist/, node_modules/
+- **Test command:** `cd server && npm test`
+- **Recent commits window:** 7 days
+- **Memory repo:** use the owner's default (not named here because this repo is public)
+- **Reporting:** memory-repo
+- **Timezone:** Asia/Singapore
