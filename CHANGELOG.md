@@ -16,6 +16,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Migrations no longer stop after five minutes
 - Docker image moved to Node.js 22
 
+### Fixed
+- A migration is marked `failed`, with the MinIO client's message, when its buckets cannot be listed or compared after the copy. It was marked `verified` before
+- Buckets with more than a few thousand objects are counted in full during reconciliation
+
 ### Removed
 - `POST /api/buckets/test-command`
 

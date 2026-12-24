@@ -3,7 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const EventEmitter = require('events');
 const database = require('./database');
-const { assertS3Path } = require('./mcCommand');
+const { assertS3Path, readMcErrorLine } = require('./mcCommand');
 
 class StreamingReconciliation extends EventEmitter {
   constructor() {
@@ -166,6 +166,8 @@ class StreamingReconciliation extends EventEmitter {
       });
 
       let buffer = '';
+      let failureReason = null;
+      let stderrText = '';
       let chunkId = 0;
       let currentChunk = [];
       let totalProcessed = 0;
@@ -178,6 +180,7 @@ class StreamingReconciliation extends EventEmitter {
 
         for (const line of lines) {
           if (line.trim()) {
+            failureReason = failureReason || readMcErrorLine(line);
             try {
               const objectInfo = JSON.parse(line);
               
@@ -228,6 +231,7 @@ class StreamingReconciliation extends EventEmitter {
 
       process.stderr.on('data', (data) => {
         const error = data.toString();
+        stderrText = (stderrText + error).slice(-2000);
         console.warn(`⚠️ ${bucketType} inventory warning:`, error);
       });
 
@@ -246,12 +250,13 @@ class StreamingReconciliation extends EventEmitter {
           }
         }
 
-        console.log(`✅ ${bucketType} inventory completed: ${totalProcessed} objects in ${chunkId + 1} chunks`);
         
-        if (code === 0) {
+        if (code === 0 && !failureReason) {
+          console.log(`✅ ${bucketType} inventory completed: ${totalProcessed} objects in ${chunkId + 1} chunks`);
           resolve({ totalObjects: totalProcessed, totalChunks: chunkId + 1 });
         } else {
-          reject(new Error(`${bucketType} inventory failed with code ${code}`));
+          const reason = failureReason || stderrText.trim() || `mc exited with code ${code}`;
+          reject(new Error(`${bucketType} inventory failed: ${reason}`));
         }
       });
 

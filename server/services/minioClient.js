@@ -13,8 +13,13 @@ const {
   assertEndpoint,
   assertCredential,
   buildMirrorArgs,
+  findMcError,
   describeCommand
 } = require('./mcCommand');
+
+// execFile stops mc after 1 MB of output by default, which is only a few
+// thousand objects.
+const LISTING_MAX_BUFFER = 256 * 1024 * 1024;
 
 class MinioClientService {
   constructor() {
@@ -891,6 +896,11 @@ class MinioClientService {
         console.log(`🔄 Using traditional reconciliation for ${estimatedSize.estimatedObjects} objects`);
         reconciliationResult = await this.performReconciliation(migration.config.source, migration.config.destination);
       }
+
+      // The streaming service reports failure in its result instead of throwing.
+      if (reconciliationResult.status === 'failed') {
+        throw new Error(reconciliationResult.error || 'Large-scale reconciliation failed');
+      }
       
       migration.reconciliation.status = 'completed';
       migration.reconciliation.endTime = new Date().toISOString();
@@ -1055,9 +1065,29 @@ class MinioClientService {
       }
       
     } catch (error) {
+      migration.status = 'failed';
       migration.reconciliation.status = 'failed';
       migration.reconciliation.error = error.message;
+      migration.reconciliation.endTime = new Date().toISOString();
       migration.errors.push(`Reconciliation failed: ${error.message}`);
+
+      if (migration.logFile) {
+        try {
+          await fs.appendFile(migration.logFile, [
+            '',
+            '==========================================',
+            'DATA RECONCILIATION FAILED',
+            '==========================================',
+            `Migration ID: ${migration.id}`,
+            `Failed at: ${migration.reconciliation.endTime}`,
+            `Error: ${error.message}`,
+            '==========================================',
+            ''
+          ].join('\n'));
+        } catch (logError) {
+          console.warn('Could not write reconciliation failure to log file:', logError.message);
+        }
+      }
     }
 
     this.broadcastMigrationUpdate(migration);
@@ -1094,7 +1124,7 @@ class MinioClientService {
       };
     } catch (error) {
       console.error(`Reconciliation failed for ${source} ↔ ${destination}:`, error);
-      throw new Error(`Reconciliation failed: ${error.message}`);
+      throw error;
     }
   }
 
@@ -1104,10 +1134,13 @@ class MinioClientService {
       const args = ['ls', assertS3Path(bucketPath), '--recursive', '--json'];
       console.log(`Getting bucket stats: ${describeCommand(args)}`);
 
-      this.runMc(args, {}, (error, stdout, stderr) => {
-        if (error) {
-          console.log(`Bucket stats error for ${bucketPath}:`, error.message);
-          resolve({ objectCount: 0, totalSize: 0 }); // Default if bucket is empty or inaccessible
+      this.runMc(args, { maxBuffer: LISTING_MAX_BUFFER }, (error, stdout, stderr) => {
+        // An empty bucket gives no output and exit code 0, so any error is real.
+        const mcError = findMcError(stdout);
+        if (error || mcError) {
+          const reason = mcError || (stderr && stderr.trim()) || error.message;
+          console.error(`Listing ${bucketPath} failed: ${reason}`);
+          reject(new Error(`Listing ${bucketPath} failed: ${reason}`));
           return;
         }
 
@@ -1141,7 +1174,7 @@ class MinioClientService {
           resolve({ objectCount, totalSize });
         } catch (error) {
           console.error(`Parse error in getBucketStats:`, error);
-          resolve({ objectCount: 0, totalSize: 0 });
+          reject(error);
         }
       });
     });
@@ -1363,18 +1396,25 @@ class MinioClientService {
       const args = ['diff', assertS3Path(source, 'Source'), assertS3Path(destination, 'Destination'), '--json'];
       console.log(`Comparing directories: ${describeCommand(args)}`);
 
-      this.runMc(args, {}, (error, stdout, stderr) => {
+      this.runMc(args, { maxBuffer: LISTING_MAX_BUFFER }, (error, stdout, stderr) => {
         console.log(`mc diff output - Error: ${!!error}, Stdout length: ${stdout?.length || 0}, Stderr: ${stderr}`);
         
-        // mc diff returns exit code 1 when differences are found, but this is normal
-        if (error && !stdout && stderr) {
-          console.error(`Directory comparison failed: ${stderr}`);
-          reject(new Error(`Directory comparison failed: ${stderr || error.message}`));
+        const fail = (reason) => {
+          console.error(`Directory comparison failed: ${reason}`);
+          reject(new Error(`Directory comparison failed: ${reason}`));
+        };
+
+        // Exit code 1 is normal when differences are found. Any other error, or an
+        // error line in the output, means the comparison is incomplete.
+        const mcError = findMcError(stdout);
+        const failureReason = mcError || (stderr && stderr.trim()) || error?.message;
+        if (mcError || (error && error.code !== 1)) {
+          fail(failureReason);
           return;
         }
 
         try {
-          if (!stdout || stdout.trim() === '') {
+          if (!error && (!stdout || stdout.trim() === '')) {
             console.log('No differences found (empty output)');
             resolve([]);
             return;
@@ -1468,6 +1508,12 @@ class MinioClientService {
           });
 
           console.log(`Found ${differences.length} valid differences`);
+
+          // Exit code 1 without a single difference is a failure, not a match.
+          if (error && differences.length === 0) {
+            fail(failureReason);
+            return;
+          }
           
           // Fetch actual file sizes for the differences
           Promise.all(differences.map(async (diff) => {
@@ -1496,8 +1542,7 @@ class MinioClientService {
             resolve(differences);
           });
         } catch (parseError) {
-          console.error(`Parse error in compareDirectories:`, parseError);
-          resolve([]); // Return empty array if parsing fails
+          fail(parseError.message);
         }
       });
     });

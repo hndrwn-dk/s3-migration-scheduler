@@ -86,6 +86,28 @@ function buildMirrorArgs({ source, destination, options }) {
   return args;
 }
 
+// With --json, mc reports failures as a line on stdout and usually leaves stderr
+// empty. It can also exit with 0 after such a line, so check the output itself.
+function readMcErrorLine(line) {
+  let data;
+  try {
+    data = JSON.parse(line);
+  } catch (error) {
+    return null;
+  }
+  if (!data || data.status !== 'error') return null;
+  const { message, cause } = data.error || {};
+  return [message, cause && cause.message].filter(Boolean).join(' ') || 'mc reported an error';
+}
+
+function findMcError(stdout) {
+  for (const line of (stdout || '').split('\n')) {
+    const message = readMcErrorLine(line);
+    if (message) return message;
+  }
+  return null;
+}
+
 // For logs only. The result is never executed.
 function describeCommand(args) {
   return ['mc', ...args.map((arg) => (/[\s"]/.test(arg) ? JSON.stringify(arg) : arg))].join(' ');
@@ -98,5 +120,7 @@ module.exports = {
   assertEndpoint,
   assertCredential,
   buildMirrorArgs,
+  readMcErrorLine,
+  findMcError,
   describeCommand
 };
