@@ -65,6 +65,41 @@ test('resolveAiConfig prefers stored values and falls back to env', () => {
   assert.strictEqual(fromDb.model, 'llama');
 });
 
+test('the environment key is used only with the environment provider', () => {
+  const resolve = (baseUrl, env) => resolveAiConfig({ stored: { baseUrl, model: 'm', apiKey: '' }, env }).apiKey;
+  const custom = { AI_API_KEY: 'env-key', AI_BASE_URL: 'https://llm.example/v1' };
+  assert.strictEqual(resolve('https://llm.example/v2', custom), 'env-key');
+  assert.strictEqual(resolve('https://LLM.example:443/v1', custom), 'env-key');
+  assert.strictEqual(resolve('https://other.example/v1', custom), '');
+  assert.strictEqual(resolve('http://llm.example/v1', custom), '');
+  assert.strictEqual(resolve('https://llm.example:8443/v1', custom), '');
+  assert.strictEqual(resolve('https://llm.example@other.example/v1', custom), '');
+
+  // Docker Compose passes an empty AI_BASE_URL when it is not set.
+  const standard = { AI_API_KEY: 'env-key', AI_BASE_URL: '' };
+  assert.strictEqual(resolve('https://api.openai.com/v1', standard), 'env-key');
+  assert.strictEqual(resolve('https://other.example/v1', standard), '');
+});
+
+test('a saved key belongs to the provider it was saved for', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-key-'));
+  const database = new DatabaseService(path.join(dir, 'migrations.db'));
+  const save = (baseUrl, apiKey) => database.saveAiSettings({ baseUrl, model: 'm', apiKey }).apiKey;
+  try {
+    assert.strictEqual(save('http://127.0.0.1:11434/v1'), '');
+    assert.strictEqual(save('https://llm.example/v1', 'key-one'), 'key-one');
+    assert.strictEqual(save('https://llm.example/v2'), 'key-one');
+    assert.strictEqual(save('https://other.example/v1'), '');
+    assert.strictEqual(save('https://llm.example/v1'), '');
+    assert.strictEqual(save('https://llm.example/v1', 'key-two'), 'key-two');
+    assert.strictEqual(save('https://other.example/v1', 'key-three'), 'key-three');
+    assert.strictEqual(save('https://'), '');
+  } finally {
+    database.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('stripCredentials removes secrets and truncateTail keeps the end', () => {
   const raw = [
     'copy started',

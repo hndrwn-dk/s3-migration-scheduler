@@ -11,9 +11,7 @@ router.get('/stream', async (req, res) => {
   res.writeHead(200, {
     'Content-Type': 'text/event-stream',
     'Cache-Control': 'no-cache',
-    'Connection': 'keep-alive',
-    'Access-Control-Allow-Origin': '*',
-    'Access-Control-Allow-Headers': 'Cache-Control'
+    'Connection': 'keep-alive'
   });
 
   const clientId = `sse_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
@@ -153,7 +151,7 @@ router.post('/start', async (req, res) => {
     }
 
     // Validate source and destination format (should include alias)
-    if (!source.includes('/') || !destination.includes('/')) {
+    if (![source, destination].every((path) => typeof path === 'string' && path.includes('/'))) {
       return res.status(400).json({
         success: false,
         error: 'Source and destination must include alias (e.g., alias/bucket)'
@@ -176,7 +174,7 @@ router.post('/start', async (req, res) => {
     res.json({ success: true, data: result });
   } catch (error) {
     console.error('Migration start error:', error);
-    res.status(500).json({ success: false, error: error.message });
+    res.status(error.status || 500).json({ success: false, error: error.message });
   }
 });
 

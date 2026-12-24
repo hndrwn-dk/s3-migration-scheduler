@@ -1,6 +1,7 @@
 const Database = require('better-sqlite3');
 const path = require('path');
 const fs = require('fs-extra');
+const { isSameProvider } = require('./aiClient');
 
 class DatabaseService {
   constructor(dbPath) {
@@ -570,7 +571,9 @@ class DatabaseService {
 
   saveAiSettings({ baseUrl, model, apiKey }) {
     const existing = this.getAiSettings();
-    const nextKey = apiKey ? apiKey : (existing?.apiKey || null);
+    // A saved key is kept only while the provider stays the same.
+    const savedKey = isSameProvider(existing?.baseUrl, baseUrl) ? existing.apiKey : null;
+    const nextKey = apiKey || savedKey || null;
 
     this.db.prepare(`
       INSERT INTO ai_settings (id, base_url, model, api_key, updated_at)

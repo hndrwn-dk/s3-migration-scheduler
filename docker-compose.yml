@@ -5,7 +5,9 @@ services:
       dockerfile: Dockerfile
     container_name: s3-migration-scheduler
     ports:
-      - "5000:5000"
+      # Only this machine can connect. The app has no login, so put a reverse
+      # proxy with authentication in front before opening it to a network.
+      - "127.0.0.1:5000:5000"
     environment:
       - NODE_ENV=production
       - PORT=5000

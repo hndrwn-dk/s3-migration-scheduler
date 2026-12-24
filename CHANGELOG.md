@@ -5,6 +5,23 @@ All notable changes to the S3 Migration Scheduler project will be documented in 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+- The server listens on `127.0.0.1` by default. Set `HOST` to listen elsewhere; the Docker image sets `0.0.0.0` inside the container
+- `docker-compose.yml` and the documented `docker run` commands publish port 5000 on this machine only
+- API and WebSocket requests are accepted from the app itself and from the addresses in `FRONTEND_URL`, which can now hold a comma separated list
+- The MinIO client is started directly with an argument list, so prefixes and exclude patterns can contain spaces
+- Alias, bucket, path and migration option values are validated before use
+- Migrations, bucket listings and bucket details need aliases that are already configured. Migrations check again when they run
+- The assistant API key is kept for the server it was entered for. Enter it again after changing the base URL to another server. `AI_API_KEY` is used only with the server in `AI_BASE_URL`
+- Migrations no longer stop after five minutes
+- Docker image moved to Node.js 22
+- Docker and desktop builds package only the server source and its modules. Local data, logs and `.env` files stay on the build machine, so pass settings to the container as environment variables
+
+### Removed
+- `POST /api/buckets/test-command`
+
 ## [1.2.0] - 2026-09-30
 
 ### Added
@@ -83,7 +100,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Health Monitoring**: Production-ready endpoints for container orchestration
 
 ### Deployment Options
-- **Docker Hub**: `docker run -d -p 5000:5000 hndrwn/s3-migration-scheduler:1.1.0`
+- **Docker Hub**: `docker run -d -p 127.0.0.1:5000:5000 hndrwn/s3-migration-scheduler:1.1.0`
 - **Docker Compose**: `docker-compose up -d` for full stack deployment
 - **Traditional**: Enhanced with `npm run install:all` and `npm run dev:stable`
 

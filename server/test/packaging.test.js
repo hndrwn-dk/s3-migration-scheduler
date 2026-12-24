@@ -1,0 +1,105 @@
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('fs');
+const path = require('path');
+const { Minimatch } = require('minimatch');
+
+const repoRoot = path.join(__dirname, '..', '..');
+
+const LOCAL_FILES = [
+  'data/migrations.db',
+  'data/migrations.db-wal',
+  'data/migrations.db-shm',
+  'data/reconciliation_report_1.json',
+  'logs/migration-1.log',
+  'logs/migrations.json',
+  '.env',
+  '.env.local',
+  '.env.production',
+  'config/.env',
+  'copy.db',
+  'copy.db-journal',
+  'copy.sqlite',
+  'copy.sqlite3'
+];
+
+const RUNTIME_FILES = [
+  'index.js',
+  'package.json',
+  'routes/ai.js',
+  'services/database.js'
+];
+
+// Installed by npm ci inside the image, but copied as is into the desktop app.
+const RUNTIME_MODULES = [
+  'node_modules/better-sqlite3/package.json',
+  'node_modules/better-sqlite3/lib/database.js',
+  'node_modules/better-sqlite3/build/Release/better_sqlite3.node',
+  'node_modules/sqlite3/lib/sqlite3-binding.js',
+  'node_modules/mime-db/db.json',
+  'node_modules/example/data/table.json',
+  'node_modules/example/logs/index.js'
+];
+
+// The last matching line wins, and a match on a parent folder covers its content.
+function dockerContextIncludes(file) {
+  const lines = fs.readFileSync(path.join(repoRoot, '.dockerignore'), 'utf8')
+    .replace(/^\uFEFF/, '')
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line && !line.startsWith('#'));
+  const parts = file.split('/');
+  const candidates = parts.map((_, index) => parts.slice(0, index + 1).join('/'));
+
+  let included = true;
+  for (const line of lines) {
+    const negated = line.startsWith('!');
+    const matcher = new Minimatch(negated ? line.slice(1) : line, { dot: true, nonegate: true });
+    if (candidates.some((candidate) => matcher.match(candidate))) {
+      included = negated;
+    }
+  }
+  return included;
+}
+
+// Same evaluation order as electron-builder: a negated pattern only narrows an
+// earlier match, and a plain pattern only widens an earlier miss.
+function builderIncludes(patterns, file) {
+  let included = false;
+  for (const pattern of patterns) {
+    const matcher = new Minimatch(pattern, { dot: true });
+    if (included === matcher.negate) {
+      included = matcher.match(file);
+    }
+  }
+  return included;
+}
+
+const { build } = JSON.parse(fs.readFileSync(path.join(repoRoot, 'electron-app', 'package.json'), 'utf8'));
+const serverFilter = build.extraResources.find((resource) => resource.from === '../server').filter;
+
+test('the Docker build context leaves out local server files', () => {
+  const included = LOCAL_FILES.filter((file) => dockerContextIncludes(`server/${file}`));
+  assert.deepStrictEqual(included, []);
+});
+
+test('the Docker build context keeps the server source', () => {
+  const missing = RUNTIME_FILES.filter((file) => !dockerContextIncludes(`server/${file}`));
+  assert.deepStrictEqual(missing, []);
+});
+
+test('the desktop package leaves out local server files', () => {
+  const included = LOCAL_FILES.filter((file) => builderIncludes(serverFilter, file));
+  assert.deepStrictEqual(included, []);
+});
+
+test('the desktop package keeps the server source and its modules', () => {
+  const missing = [...RUNTIME_FILES, ...RUNTIME_MODULES].filter((file) => !builderIncludes(serverFilter, file));
+  assert.deepStrictEqual(missing, []);
+});
+
+test('the desktop app files leave out environment files', () => {
+  const included = ['.env', '.env.local'].filter((file) => builderIncludes(build.files, file));
+  assert.deepStrictEqual(included, []);
+  assert.strictEqual(builderIncludes(build.files, 'main.js'), true);
+});

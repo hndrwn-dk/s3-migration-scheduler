@@ -171,6 +171,7 @@ class S3MigrationApp {
         LOG_PATH: this.logsPath,
         MC_PATH: this.mcPath,
         CLIENT_BUILD_PATH: this.clientPath,
+        HOST: '127.0.0.1',
         FRONTEND_URL: `http://localhost:${SERVER_PORT}`,
         ELECTRON_APP: 'true'
       };
@@ -244,7 +245,7 @@ class S3MigrationApp {
         console.log(`Health check attempt ${attempt}/${maxRetries}...`);
         
         await new Promise((resolve, reject) => {
-          const req = http.get(`http://localhost:${SERVER_PORT}/api/health`, (res) => {
+          const req = http.get(`http://127.0.0.1:${SERVER_PORT}/api/health`, (res) => {
             if (res.statusCode === 200) {
               console.log('✅ Server health check passed');
               resolve();

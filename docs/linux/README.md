@@ -166,12 +166,14 @@ sudo fuser -k 5000/tcp
 ```bash
 # Quick start with Docker
 docker run -d --name s3-migration \
-  -p 5000:5000 \
+  -p 127.0.0.1:5000:5000 \
   -v $(pwd)/data:/app/data \
   hndrwn/s3-migration-scheduler:latest
 
 # Access at http://localhost:5000
 ```
+
+The port is published on this machine only. The app has no login, so put a reverse proxy with authentication in front before opening it to a network.
 
 ## 🛠️ Build from Source
 

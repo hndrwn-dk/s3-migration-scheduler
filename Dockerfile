@@ -1,5 +1,5 @@
 # S3 Migration Scheduler - Production Docker Build (Clean Install)
-FROM node:20-slim
+FROM node:22.23.4-slim
 
 # Install system dependencies
 RUN apt-get update && apt-get install -y \
@@ -46,6 +46,9 @@ HEALTHCHECK --interval=30s --timeout=10s --start-period=40s --retries=3 \
     CMD curl -f http://localhost:5000/api/health || exit 1
 
 USER nodejs
+
+# Listen on all container interfaces. Published ports decide who can connect.
+ENV HOST=0.0.0.0
 
 WORKDIR /app/server
 
