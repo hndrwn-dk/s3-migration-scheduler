@@ -32,6 +32,7 @@ require.cache[databaseFile] = {
     importFromJSON: () => 0,
     cleanupInvalidMigrations() {},
     getAllMigrations: () => [],
+    getMigration: () => null,
     insertMigration() {},
     updateMigration() {},
     run() {}
@@ -43,6 +44,7 @@ process.env.FAKE_MC_REPLIES = repliesFile;
 process.env.NODE_OPTIONS = `--require "${preload}"`;
 
 const minioClient = require('../services/minioClient');
+const database = require('../services/database');
 
 const SOURCE = 'source-aws/bucket';
 const DESTINATION = 'target-aws/bucket';
@@ -162,6 +164,91 @@ test('a listing larger than one megabyte is counted in full', async () => {
   const migration = await reconcile({ ls: { stdout: listing } });
   assert.strictEqual(migration.status, 'verified');
   assert.deepStrictEqual(migration.reconciliation.destStats, { objectCount: count, totalSize: count * 2 });
+});
+
+const differenceLines = (count, code) => toLines(...Array.from({ length: count }, (_, i) => ({
+  status: 'success',
+  first: `https://s3.example.com/bucket/${i}.txt`,
+  second: `https://s3.example.com/copy/${i}.txt`,
+  diff: code
+})));
+
+const missingWithoutSizes = (count) => Array.from({ length: count }, (_, i) => ({
+  path: `${i}.txt`,
+  status: 'missing',
+  sourceSize: 0,
+  targetSize: 0,
+  sourceUrl: `https://s3.example.com/bucket/${i}.txt`,
+  targetUrl: ''
+}));
+
+// Counts the size lookups that are running mc at the same time.
+function trackSizeLookups(t) {
+  const lookups = { active: 0, peak: 0, total: 0 };
+  const runMc = minioClient.runMc.bind(minioClient);
+  t.mock.method(minioClient, 'runMc', (args, options, callback) => {
+    if (!/\.txt$/.test(args[1])) return runMc(args, options, callback);
+    lookups.total++;
+    lookups.peak = Math.max(lookups.peak, ++lookups.active);
+    return runMc(args, options, (...result) => {
+      lookups.active--;
+      callback(...result);
+    });
+  });
+  return lookups;
+}
+
+test('size lookups run a few at a time across reconciliations', async (t) => {
+  const lookups = trackSizeLookups(t);
+  const replies = {
+    ls: { stdout: toLines(file('a.txt', 7)) },
+    diff: { code: 1, stdout: differenceLines(12, 4) }
+  };
+  const migrations = await Promise.all([reconcile(replies), reconcile(replies)]);
+  for (const migration of migrations) {
+    assert.strictEqual(migration.status, 'completed_with_differences');
+    assert.strictEqual(migration.reconciliation.sizeDifferences.length, 12);
+    assert.ok(migration.reconciliation.differences.every((d) => d.sourceSize === 7 && d.targetSize === 7));
+  }
+  assert.strictEqual(lookups.total, 48);
+  assert.ok(lookups.peak > 1 && lookups.peak <= 8, `${lookups.peak} lookups ran at once`);
+});
+
+test('updating sizes later also runs a few lookups at a time', async (t) => {
+  const lookups = trackSizeLookups(t);
+  fs.writeFileSync(repliesFile, JSON.stringify({ ls: { stdout: toLines(file('a.txt', 7)) } }));
+  const differences = missingWithoutSizes(24);
+  t.mock.method(database, 'getMigration', () => ({ id: 'm1', reconciliation: { differences } }));
+  const migration = await minioClient.updateReconciliationSizes('m1');
+  assert.strictEqual(migration.reconciliation.missingFiles.length, 24);
+  assert.ok(migration.reconciliation.differences.every((d) => d.sourceSize === 7));
+  assert.strictEqual(lookups.total, 24);
+  assert.ok(lookups.peak > 1 && lookups.peak <= 8, `${lookups.peak} lookups ran at once`);
+});
+
+for (const [code, status] of [[4, 'size-differs'], [6, 'differs']]) {
+  test(`every '${status}' difference is reported when only some get a size lookup`, async (t) => {
+    const lookup = t.mock.method(minioClient, 'getFileSizeFromUrl', async () => 7);
+    const migration = await reconcile({ diff: { code: 1, stdout: differenceLines(1500, code) } });
+    const { differences } = migration.reconciliation;
+    assert.strictEqual(migration.status, 'completed_with_differences');
+    assert.strictEqual(differences.length, 1500);
+    assert.ok(differences.every((d) => d.status === status));
+    assert.strictEqual(new Set(differences.map((d) => d.path)).size, 1500);
+    assert.strictEqual(lookup.mock.callCount(), 2000);
+  });
+}
+
+test('updating sizes again continues with the differences that have none', async (t) => {
+  const lookup = t.mock.method(minioClient, 'getFileSizeFromUrl', async () => 7);
+  const differences = missingWithoutSizes(1500);
+  t.mock.method(database, 'getMigration', () => ({ id: 'm1', reconciliation: { differences } }));
+  const first = await minioClient.updateReconciliationSizes('m1');
+  assert.strictEqual(first.reconciliation.missingFiles.length, 1500);
+  assert.strictEqual(lookup.mock.callCount(), 1000);
+  await minioClient.updateReconciliationSizes('m1');
+  assert.strictEqual(lookup.mock.callCount(), 1500);
+  assert.ok(differences.every((d) => d.sourceSize === 7));
 });
 
 test('a failed listing during large-scale reconciliation is never verified', async () => {
