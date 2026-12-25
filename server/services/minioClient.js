@@ -4,6 +4,7 @@ const path = require('path');
 const { v4: uuidv4 } = require('uuid');
 const { broadcast } = require('./websocket');
 const database = require('./database');
+const { ensureWritableDir, findLogFile, resolveLogDir } = require('./dataPaths');
 const { resolveProcessExitStatus, canResumeMigration } = require('./migrationExitStatus');
 const streamingReconciliation = require('./streamingReconciliation');
 const {
@@ -127,7 +128,7 @@ class MinioClientService {
     // Detect MinIO client path
     this.mcPath = this.detectMcPath();
     this.activeMigrations = new Map();
-    this.logDir = path.join(__dirname, '../logs');
+    this.logDir = resolveLogDir();
     this.migrationsFile = path.join(this.logDir, 'migrations.json');
     // Cache for bucket listings to avoid repeated expensive operations
     this.bucketListingCache = new Map();
@@ -189,12 +190,8 @@ class MinioClientService {
     return execFile(this.mcPath, args, options, callback);
   }
 
-  async ensureLogDirectory() {
-    try {
-      await fs.ensureDir(this.logDir);
-    } catch (error) {
-      console.error('Failed to create log directory:', error);
-    }
+  ensureLogDirectory() {
+    ensureWritableDir(this.logDir, 'LOG_PATH');
   }
 
   initializeMigrations() {
@@ -1612,7 +1609,7 @@ class MinioClientService {
       if (dbLogs && dbLogs.trim()) {
         logs = dbLogs;
       } else if (migration.logFile) {
-        logs = await fs.readFile(migration.logFile, 'utf8');
+        logs = await fs.readFile(findLogFile(migration.logFile, this.logDir), 'utf8');
       } else {
         logs = `No migration log file available for migration ${migrationId}`;
       }

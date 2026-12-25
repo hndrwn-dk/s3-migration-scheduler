@@ -135,10 +135,10 @@ scripts/
 
 ### Version Updates
 For new releases, update version numbers in:
-- `build/build-and-release.bat` → `set VERSION=1.2.0`
-- `build/build-and-release.sh` → `VERSION="1.2.0"`
-- `build/windows/build-windows.bat` → `set VERSION=1.2.0`
-- `build/linux/build-linux.sh` → `VERSION="1.2.0"`
+- `build/build-and-release.bat` → `set VERSION=1.3.0`
+- `build/build-and-release.sh` → `VERSION="1.3.0"`
+- `build/windows/build-windows.bat` → `set VERSION=1.3.0`
+- `build/linux/build-linux.sh` → `VERSION="1.3.0"`
 - `build/docker/docker-build-and-push.*` → Update VERSION
 
 ### Docker Hub Settings
@@ -250,8 +250,8 @@ chmod +x scripts/db/*.sh
 
 ### Data & Logs
 - **Database backups**: `database-backups/`
-- **Application data**: `%APPDATA%/s3-migration-scheduler/data/`
-- **Application logs**: `%APPDATA%/s3-migration-scheduler/logs/`
+- **Application data**: `%APPDATA%/S3 Migration Scheduler/S3MigrationScheduler/data/`
+- **Application logs**: `%APPDATA%/S3 Migration Scheduler/S3MigrationScheduler/logs/`
 
 ## 🔗 Related Documentation
 

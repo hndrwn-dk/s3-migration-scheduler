@@ -56,9 +56,33 @@ The application uses the following volume mounts for data persistence:
 
 ```yaml
 volumes:
-  - ./data:/app/data    # Migration database and user data
-  - ./logs:/app/logs    # Application and migration logs
+  - data:/app/data    # Migration database and user data
+  - logs:/app/logs    # Migration logs
 ```
+
+Docker Compose puts the project name in front of the volume names, for example `s3-migration-scheduler_data`. `docker volume ls` lists them.
+
+### Keep the Data in a Folder Instead
+The server runs as user `999` in the container. On Linux, give that user access before mounting a folder:
+```bash
+mkdir -p data logs
+sudo chown 999:999 data logs
+# then use -v ./data:/app/data -v ./logs:/app/logs
+```
+
+### Updating From a Version Before 1.3.0
+Earlier images stored the history outside the mounted folders. Copy it out of the existing container before removing it. Run these commands with your container and volume names:
+```bash
+docker stop s3-migration-scheduler
+docker cp s3-migration-scheduler:/app/server/data ./old-data
+docker cp s3-migration-scheduler:/app/server/logs ./old-logs
+docker run --rm --user root \
+  -v ./old-data:/old/data -v ./old-logs:/old/logs \
+  -v s3-migration-scheduler_data:/app/data -v s3-migration-scheduler_logs:/app/logs \
+  hndrwn/s3-migration-scheduler:1.3.0 \
+  sh -c "cp -a /old/data/. /app/data/ && cp -a /old/logs/. /app/logs/ && chown -R 999:999 /app/data /app/logs"
+```
+Then remove the old container and start the new one with the same volumes. S3 aliases are not part of the volumes, so add them again.
 
 ## 🌐 Access Points
 

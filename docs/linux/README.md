@@ -111,7 +111,7 @@ cd s3-migration-scheduler-desktop-1.0.0
 
 **User Data (Persistent):**
 ```
-~/.config/S3MigrationScheduler/
+~/.config/S3 Migration Scheduler/S3MigrationScheduler/
 ├── data/migrations.db           # Migration database
 ├── logs/                        # Application & migration logs  
 └── config/settings.json         # User preferences
@@ -167,7 +167,8 @@ sudo fuser -k 5000/tcp
 # Quick start with Docker
 docker run -d --name s3-migration \
   -p 127.0.0.1:5000:5000 \
-  -v $(pwd)/data:/app/data \
+  -v s3-migration-data:/app/data \
+  -v s3-migration-logs:/app/logs \
   hndrwn/s3-migration-scheduler:latest
 
 # Access at http://localhost:5000
@@ -197,7 +198,7 @@ cd electron-app && npm install && npm run build:linux
 ## 🆘 Support
 
 **Having issues?**
-1. Check logs: `~/.config/S3MigrationScheduler/logs/`
+1. Check logs: `~/.config/S3 Migration Scheduler/S3MigrationScheduler/logs/`
 2. Report: [GitHub Issues](https://github.com/hndrwn-dk/s3-migration-scheduler/issues)
 3. Include: Distribution, architecture, and error logs
 

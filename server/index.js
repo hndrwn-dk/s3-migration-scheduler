@@ -47,7 +47,7 @@ app.get('/api/health', (req, res) => {
   res.json({ 
     status: 'healthy', 
     timestamp: new Date().toISOString(),
-    version: '1.2.0'
+    version: require('./package.json').version
   });
 });
 
