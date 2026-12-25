@@ -154,4 +154,6 @@ test('the Tauri package has the same version as the server and the Node.js versi
 test('the page in the Tauri window has no access to the computer', () => {
   const config = JSON.parse(fs.readFileSync(path.join(repoRoot, 'tauri-app/src-tauri/tauri.conf.json'), 'utf8'));
   assert.deepStrictEqual(config.app.security.capabilities, []);
+  // With an empty list, Tauri uses every file in this folder.
+  assert.strictEqual(fs.existsSync(path.join(repoRoot, 'tauri-app/src-tauri/capabilities')), false);
 });
