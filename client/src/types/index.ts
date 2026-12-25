@@ -87,6 +87,9 @@ export interface Reconciliation {
   missingFiles?: any[];
   extraFiles?: any[];
   sizeDifferences?: any[];
+  // Exact totals. The lists above can be shortened.
+  counts?: { total: number; missing: number; extra: number; size: number };
+  differencesTruncated?: boolean;
   error?: string;
   sourceStats?: BucketStats;
   destStats?: BucketStats;

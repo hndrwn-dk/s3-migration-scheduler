@@ -227,7 +227,7 @@ test('ai settings routes persist a key and never return it', async () => {
     database,
     env: {},
     fetchImpl: async (url, options) => {
-      calls.push({ url, auth: options.headers.Authorization });
+      calls.push({ url, auth: options.headers.Authorization, body: options.body });
       return {
         ok: true,
         status: 200,
@@ -301,12 +301,15 @@ test('ai settings routes persist a key and never return it', async () => {
         differences: [],
         missingFiles: [{ path: 'a.txt' }],
         extraFiles: [],
-        sizeDifferences: [{ path: 'b.txt' }]
+        sizeDifferences: [{ path: 'b.txt' }],
+        counts: { total: 7000, missing: 2500, extra: 1500, size: 3000 }
       }
     });
     const summary = await request(port, 'POST', '/api/ai/summarize-reconciliation', { migrationId: 'mig-fail' });
     assert.strictEqual(summary.status, 200);
     assert.ok(summary.body.data.suggestedAction);
+    // The lists can be shortened, so the summary uses the exact totals.
+    assert.match(calls.at(-1).body, /missing: 2500\\nextra: 1500\\nsize mismatches: 3000/);
 
     const suggestion = await request(port, 'POST', '/api/ai/suggest-migration', {
       aliasName: 'prod',

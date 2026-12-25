@@ -563,7 +563,7 @@ const HistoryTab: React.FC<HistoryTabProps> = ({ migrations, onCancel, onPause, 
                         <span className="text-sm text-green-600">No differences found</span>
                       ) : selectedMigration.reconciliation.differences ? (
                         <span className="text-sm text-yellow-600">
-                          Warning: {selectedMigration.reconciliation.differences.length} differences found
+                          Warning: {selectedMigration.reconciliation.counts?.total ?? selectedMigration.reconciliation.differences.length} differences found
                         </span>
                       ) : null}
                     </div>

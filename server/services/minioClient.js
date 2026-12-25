@@ -30,6 +30,76 @@ const LARGE_SCALE_THRESHOLD = 100000;
 const MAX_PARALLEL_SIZE_LOOKUPS = 8;
 const MAX_SIZED_DIFFERENCES = 1000;
 
+// The last part of an object address. Keys that end in "/" are folder markers.
+function nameFromUrl(url) {
+  const name = url.split('/').filter(Boolean).pop() || url;
+  return url.endsWith('/') && !name.endsWith('/') ? `${name}/` : name;
+}
+
+function diffStatus({ first, second, diff }) {
+  if (first && !second) return 'missing';
+  if (!first && second) return 'extra';
+  if (!first && !second) return diff === 6 ? 'extra' : 'differs';
+  return { 1: 'newer', 2: 'older', 4: 'size-differs' }[diff] || 'differs';
+}
+
+// Reads mc diff output. Every difference is counted, and the first of each kind
+// are kept, because the list is stored and sent as one JSON text.
+function parseDiffOutput(stdout) {
+  const perStatus = {};
+  const differences = [];
+  let total = 0;
+
+  for (const line of (stdout || '').split('\n')) {
+    if (!line.trim()) continue;
+    let data = null;
+    try {
+      data = JSON.parse(line);
+    } catch (error) {
+      // Reported below: skipping the line could hide a difference.
+    }
+    if (!data || !data.status) {
+      throw new Error('a line of the mc output could not be read');
+    }
+    if (data.status === 'same') continue;
+
+    const status = diffStatus(data);
+    total++;
+    perStatus[status] = (perStatus[status] || 0) + 1;
+    if (perStatus[status] > streamingReconciliation.MAX_LISTED_PER_KIND) continue;
+    const sourceUrl = data.first || '';
+    const targetUrl = data.second || '';
+    differences.push({
+      path: nameFromUrl(sourceUrl || targetUrl) || 'unknown',
+      status,
+      sourceSize: data.sourceSize || 0,
+      targetSize: data.targetSize || 0,
+      sourceUrl,
+      targetUrl,
+      diffCode: data.diff
+    });
+  }
+
+  const count = (...statuses) => statuses.reduce((sum, status) => sum + (perStatus[status] || 0), 0);
+  return {
+    differences,
+    counts: {
+      total,
+      missing: count('missing'),
+      extra: count('extra'),
+      size: count('size-differs', 'newer', 'older')
+    }
+  };
+}
+
+// Sorts the listed differences into the lists that the reports show.
+function categorizeDifferences(reconciliation) {
+  const withStatus = (...statuses) => reconciliation.differences.filter((d) => statuses.includes(d.status));
+  reconciliation.missingFiles = withStatus('missing');
+  reconciliation.extraFiles = withStatus('extra');
+  reconciliation.sizeDifferences = withStatus('size-differs', 'newer', 'older');
+}
+
 function createLimiter(maxActive) {
   let active = 0;
   const waiting = [];
@@ -627,7 +697,7 @@ class MinioClientService {
       this.broadcastMigrationUpdate(migration);
       
       if (nextStatus === 'completed') {
-        this.startReconciliation(migration);
+        this.reconcileAfterCopy(migration);
       }
     });
 
@@ -877,6 +947,24 @@ class MinioClientService {
     return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
   }
 
+  // Never rejects: nothing waits for a reconciliation that follows a copy.
+  async reconcileAfterCopy(migration) {
+    try {
+      await this.startReconciliation(migration);
+    } catch (error) {
+      console.error(`Reconciliation stopped for migration ${migration.id}:`, error);
+      migration.status = 'failed';
+      migration.reconciliation = {
+        ...migration.reconciliation,
+        status: 'failed',
+        error: error.message,
+        endTime: new Date().toISOString()
+      };
+      migration.errors.push(`Reconciliation failed: ${error.message}`);
+      this.broadcastMigrationUpdate(migration);
+    }
+  }
+
   async startReconciliation(migration) {
     migration.status = 'reconciling';
     migration.reconciliation = {
@@ -982,80 +1070,19 @@ class MinioClientService {
       migration.reconciliation.sourceStats = reconciliationResult.sourceStats;
       migration.reconciliation.destStats = reconciliationResult.destStats;
       migration.reconciliation.summary = reconciliationResult.summary;
+      const { counts } = reconciliationResult;
+      migration.reconciliation.counts = counts;
+      migration.reconciliation.differencesTruncated = counts.total > migration.reconciliation.differences.length;
       
       console.log(`Reconciliation result summary:`, {
-        differencesCount: reconciliationResult.differences?.length || 0,
+        differencesCount: counts.total,
         sourceStats: reconciliationResult.sourceStats,
-        destStats: reconciliationResult.destStats,
-        differences: reconciliationResult.differences?.map(d => ({
-          path: d.path,
-          status: d.status,
-          sourceSize: d.sourceSize,
-          targetSize: d.targetSize
-        }))
+        destStats: reconciliationResult.destStats
       });
       
-      // Categorize differences for better display
-      migration.reconciliation.missingFiles = [];
-      migration.reconciliation.extraFiles = [];
-      migration.reconciliation.sizeDifferences = [];
+      categorizeDifferences(migration.reconciliation);
       
-      // compareDirectories uses "unknown" paths for output it could not read. The
-      // large-scale listing has real object names only, and any name is allowed.
-      const isPlaceholder = (diff) => !isLargeScale &&
-        (diff.path === 'unknown' || diff.path.startsWith('unknown-'));
-
-      reconciliationResult.differences.forEach(diff => {
-        // Skip invalid differences with unknown paths
-        if (diff.path && isPlaceholder(diff)) {
-          return;
-        }
-        
-        switch (diff.status) {
-          case 'missing':
-            migration.reconciliation.missingFiles.push(diff);
-            break;
-          case 'extra':
-            migration.reconciliation.extraFiles.push(diff);
-            break;
-          case 'size-differs':
-          case 'newer':
-          case 'older':
-            migration.reconciliation.sizeDifferences.push(diff);
-            break;
-          case 'success':
-            // Files that exist in both but might have differences - check sizes
-            if (diff.sourceSize !== diff.targetSize) {
-              migration.reconciliation.sizeDifferences.push(diff);
-            }
-            break;
-          default:
-            // Keep other differences for debugging
-            console.log(`Unknown difference status: ${diff.status}`, diff);
-            break;
-        }
-      });
-      
-      // Count meaningful differences (exclude unknown/invalid ones)
-      const meaningfulDifferences = reconciliationResult.differences.filter(diff => 
-        diff.path && 
-        !isPlaceholder(diff) &&
-        (diff.status === 'missing' || diff.status === 'extra' || 
-         diff.status === 'newer' || diff.status === 'older' || 
-         diff.status === 'size-differs' || diff.status === 'differs' ||
-         (diff.status === 'success' && diff.sourceSize !== diff.targetSize))
-      );
-      
-      const counts = reconciliationResult.counts || {
-        total: reconciliationResult.differences.length,
-        missing: migration.reconciliation.missingFiles.length,
-        extra: migration.reconciliation.extraFiles.length,
-        size: migration.reconciliation.sizeDifferences.length
-      };
-      const totalMeaningfulDifferences = reconciliationResult.counts ? counts.total : meaningfulDifferences.length;
-      console.log(`Total differences found: ${counts.total}, meaningful: ${totalMeaningfulDifferences}`);
-      
-      migration.status = totalMeaningfulDifferences === 0 ? 'verified' : 'completed_with_differences';
+      migration.status = counts.total === 0 ? 'verified' : 'completed_with_differences';
       
       // Update final statistics from reconciliation
       if (reconciliationResult.sourceStats && migration.stats.totalObjects === 0) {
@@ -1070,7 +1097,7 @@ class MinioClientService {
         console.log(`Updated transferred stats from reconciliation: ${migration.stats.transferredObjects} objects, ${migration.stats.transferredSize} bytes`);
       }
       
-      console.log(`Reconciliation completed: ${counts.total} differences found, ${totalMeaningfulDifferences} meaningful`);
+      console.log(`Reconciliation completed: ${counts.total} differences found`);
       console.log(`Missing: ${counts.missing}, Extra: ${counts.extra}, Size: ${counts.size}`);
       
       // Log reconciliation completion
@@ -1084,9 +1111,9 @@ class MinioClientService {
           logStream.write(`Migration ID: ${migration.id}\n`);
           logStream.write(`Completed at: ${timestamp}\n`);
           logStream.write(`Status: ${migration.status}\n`);
-          logStream.write(`Total differences found: ${counts.total}, meaningful: ${totalMeaningfulDifferences}\n\n`);
+          logStream.write(`Total differences found: ${counts.total}, meaningful: ${counts.total}\n\n`);
           
-          if (totalMeaningfulDifferences > 0) {
+          if (counts.total > 0) {
             logStream.write(`DIFFERENCE BREAKDOWN:\n`);
             logStream.write(`  - Missing files (in destination): ${counts.missing}\n`);
             logStream.write(`  - Extra files (only in destination): ${counts.extra}\n`);
@@ -1184,7 +1211,7 @@ class MinioClientService {
     
     try {
       // Get bucket statistics for both source and destination
-      const [sourceStats, destStats, differences] = await Promise.all([
+      const [sourceStats, destStats, { differences, counts }] = await Promise.all([
         this.getBucketStats(source),
         this.getBucketStats(destination),
         this.compareDirectories(source, destination)
@@ -1192,20 +1219,17 @@ class MinioClientService {
 
       console.log(`Source stats: ${sourceStats.objectCount} objects, ${sourceStats.totalSize} bytes`);
       console.log(`Dest stats: ${destStats.objectCount} objects, ${destStats.totalSize} bytes`);
-      console.log(`Found ${differences.length} differences`);
-      
-      if (differences.length > 0) {
-        console.log('Differences:', differences.map(d => `${d.path} (${d.status})`).join(', '));
-      }
+      console.log(`Found ${counts.total} differences`);
 
       return {
         differences,
+        counts,
         sourceStats,
         destStats,
         summary: {
           objectCountMatch: sourceStats.objectCount === destStats.objectCount,
           totalSizeMatch: sourceStats.totalSize === destStats.totalSize,
-          differencesFound: differences.length > 0
+          differencesFound: counts.total > 0
         }
       };
     } catch (error) {
@@ -1304,6 +1328,9 @@ class MinioClientService {
   }
 
   async getFileSizeFromUrl(fileUrl) {
+    // Listing a folder marker returns the objects inside the folder instead.
+    if (fileUrl.endsWith('/')) return 0;
+
     return limitSizeLookups(() => new Promise((resolve, reject) => {
       // Convert HTTPS URL to alias format
       const aliasPath = this.convertUrlToAlias(fileUrl);
@@ -1408,7 +1435,8 @@ class MinioClientService {
       // Update sizes that are still missing. Calling this again continues with the rest.
       const updatedDifferences = migration.reconciliation.differences;
       const withoutSizes = updatedDifferences.filter((diff) =>
-        (diff.sourceUrl && diff.sourceSize === 0) || (diff.targetUrl && diff.targetSize === 0));
+        !(diff.sourceUrl || diff.targetUrl || '').endsWith('/') &&
+        ((diff.sourceUrl && diff.sourceSize === 0) || (diff.targetUrl && diff.targetSize === 0)));
       await Promise.all(
         withoutSizes.slice(0, MAX_SIZED_DIFFERENCES).map(async (diff) => {
           try {
@@ -1416,14 +1444,12 @@ class MinioClientService {
             if (diff.sourceUrl && diff.sourceSize === 0) {
               const sourceSize = await this.getFileSizeFromUrl(diff.sourceUrl);
               diff.sourceSize = sourceSize;
-              console.log(`Updated source size for ${diff.path}: ${sourceSize} bytes`);
             }
             
             // Get target file size if URL exists
             if (diff.targetUrl && diff.targetSize === 0) {
               const targetSize = await this.getFileSizeFromUrl(diff.targetUrl);
               diff.targetSize = targetSize;
-              console.log(`Updated target size for ${diff.path}: ${targetSize} bytes`);
             }
           } catch (error) {
             console.warn(`Failed to update sizes for ${diff.path}:`, error.message);
@@ -1432,34 +1458,7 @@ class MinioClientService {
       );
       
       // Re-categorize with updated sizes
-      migration.reconciliation.missingFiles = [];
-      migration.reconciliation.extraFiles = [];
-      migration.reconciliation.sizeDifferences = [];
-      
-      updatedDifferences.forEach(diff => {
-        if (diff.path && diff.path.startsWith('unknown-')) {
-          return;
-        }
-        
-        switch (diff.status) {
-          case 'missing':
-            migration.reconciliation.missingFiles.push(diff);
-            break;
-          case 'extra':
-            migration.reconciliation.extraFiles.push(diff);
-            break;
-          case 'size-differs':
-          case 'newer':
-          case 'older':
-            migration.reconciliation.sizeDifferences.push(diff);
-            break;
-          case 'success':
-            if (diff.sourceSize !== diff.targetSize) {
-              migration.reconciliation.sizeDifferences.push(diff);
-            }
-            break;
-        }
-      });
+      categorizeDifferences(migration.reconciliation);
 
       // Save updated migration to database
       database.updateMigration(migrationId, migration);
@@ -1499,110 +1498,18 @@ class MinioClientService {
         }
 
         try {
-          if (!error && (!stdout || stdout.trim() === '')) {
-            console.log('No differences found (empty output)');
-            resolve([]);
-            return;
-          }
-
-          const lines = stdout.trim().split('\n').filter(line => line.trim());
-          const differences = [];
-
-          console.log(`Processing ${lines.length} output lines`);
-          
-          lines.forEach((line, index) => {
-            try {
-              const data = JSON.parse(line);
-              console.log(`Line ${index + 1}:`, data);
-              
-              if (data.status && data.status !== 'same') {
-                // mc diff uses 'first' and 'second' fields for URLs
-                const sourceUrl = data.first || '';
-                const targetUrl = data.second || '';
-                
-                // Determine the type of difference and extract file path
-                let filePath = '';
-                let diffType = data.status;
-                
-                // First, check URL presence to determine basic type
-                if (sourceUrl && !targetUrl) {
-                   // File exists in source but not in destination (missing from dest)
-                   diffType = 'missing';
-                   filePath = sourceUrl.split('/').pop() || 'unknown';
-                 } else if (!sourceUrl && targetUrl) {
-                   // File exists in destination but not in source (extra in dest)
-                   diffType = 'extra';
-                   filePath = targetUrl.split('/').pop() || 'unknown';
-                 } else if (sourceUrl && targetUrl) {
-                   // File exists in both but has differences
-                   // Use diff codes to determine exact type of difference
-                   switch (data.diff) {
-                     case 1:
-                       diffType = 'newer';
-                       break;
-                     case 2:
-                       diffType = 'older';
-                       break;
-                     case 4:
-                       diffType = 'size-differs';
-                       break;
-                     case 6:
-                       // Special case: diff code 6 can mean various things
-                       diffType = 'differs';
-                       break;
-                     default:
-                       diffType = 'differs';
-                   }
-                   filePath = sourceUrl.split('/').pop() || targetUrl.split('/').pop() || 'unknown';
-                 } else {
-                   // Handle edge case where mc diff reports status but no clear URLs
-                   // Use diff code to determine type
-                   switch (data.diff) {
-                     case 6:
-                       // This often means file missing in source but exists in dest
-                       diffType = 'extra';
-                       // Try to extract filename from any available data
-                       filePath = 'unknown-diff-6';
-                       break;
-                     default:
-                       diffType = data.status || 'unknown';
-                       filePath = 'unknown-diff-' + (data.diff || 'none');
-                   }
-                 }
-                
-                // Only add valid differences with proper paths
-                if (filePath && filePath !== 'unknown' && !filePath.startsWith('unknown-')) {
-                  const diff = {
-                    path: filePath,
-                    status: diffType,
-                    sourceSize: data.sourceSize || 0,
-                    targetSize: data.targetSize || 0,
-                    sourceUrl: sourceUrl,
-                    targetUrl: targetUrl,
-                    diffCode: data.diff
-                  };
-                  differences.push(diff);
-                  console.log(`Added difference:`, diff);
-                } else {
-                  console.log(`Skipped invalid difference with path: ${filePath}`, data);
-                }
-              }
-            } catch (e) {
-              console.warn(`Skipping invalid JSON line ${index + 1}: ${line}`);
-            }
-          });
-
-          console.log(`Found ${differences.length} valid differences`);
+          const { differences, counts } = parseDiffOutput(stdout);
+          console.log(`Found ${counts.total} differences`);
 
           // Exit code 1 without a single difference is a failure, not a match.
-          if (error && differences.length === 0) {
+          if (error && counts.total === 0) {
             fail(failureReason);
             return;
           }
           
           // Fetch actual file sizes for the differences
           if (differences.length > MAX_SIZED_DIFFERENCES) {
-            console.warn(`Looking up sizes for the first ${MAX_SIZED_DIFFERENCES} of ${differences.length} differences`);
+            console.warn(`Looking up sizes for the first ${MAX_SIZED_DIFFERENCES} of ${counts.total} differences`);
           }
           Promise.all(differences.slice(0, MAX_SIZED_DIFFERENCES).map(async (diff) => {
             try {
@@ -1617,16 +1524,14 @@ class MinioClientService {
                 const targetSize = await this.getFileSizeFromUrl(diff.targetUrl);
                 diff.targetSize = targetSize;
               }
-              
-              console.log(`Updated sizes for ${diff.path}: source=${diff.sourceSize}, target=${diff.targetSize}`);
             } catch (error) {
               console.warn(`Failed to get file sizes for ${diff.path}:`, error.message);
             }
           })).then(() => {
-            resolve(differences);
+            resolve({ differences, counts });
           }).catch(error => {
             console.warn('Error fetching file sizes, returning differences without sizes:', error.message);
-            resolve(differences);
+            resolve({ differences, counts });
           });
         } catch (parseError) {
           fail(parseError.message);
@@ -1796,13 +1701,17 @@ class MinioClientService {
       logs += `${'='.repeat(80)}\n`;
       logs += `Migration completed with differences found during verification:\n\n`;
       
-      // Summary
+      // Summary. The lists can be shortened, so use the exact totals when known.
+      const { counts } = migration.reconciliation;
       logs += `SUMMARY\n`;
       logs += `${'─'.repeat(40)}\n`;
-      logs += `• Missing files: ${migration.reconciliation.missingFiles?.length || 0}\n`;
-      logs += `• Extra files: ${migration.reconciliation.extraFiles?.length || 0}\n`;
-      logs += `• Size differences: ${migration.reconciliation.sizeDifferences?.length || 0}\n`;
-      logs += `• Total differences: ${migration.reconciliation.differences?.length || 0}\n\n`;
+      logs += `• Missing files: ${counts?.missing ?? (migration.reconciliation.missingFiles?.length || 0)}\n`;
+      logs += `• Extra files: ${counts?.extra ?? (migration.reconciliation.extraFiles?.length || 0)}\n`;
+      logs += `• Size differences: ${counts?.size ?? (migration.reconciliation.sizeDifferences?.length || 0)}\n`;
+      logs += `• Total differences: ${counts?.total ?? migration.reconciliation.differences.length}\n\n`;
+      if (migration.reconciliation.differencesTruncated) {
+        logs += `Only the first ${streamingReconciliation.MAX_LISTED_PER_KIND} of each kind are listed below.\n\n`;
+      }
       
       // Missing Files Details
       if (migration.reconciliation.missingFiles && migration.reconciliation.missingFiles.length > 0) {
@@ -1852,7 +1761,7 @@ class MinioClientService {
         !migration.reconciliation.missingFiles?.includes(diff) &&
         !migration.reconciliation.extraFiles?.includes(diff) &&
         !migration.reconciliation.sizeDifferences?.includes(diff) &&
-        diff.path && !diff.path.startsWith('unknown-')
+        diff.path
       );
       
       if (otherDifferences.length > 0) {

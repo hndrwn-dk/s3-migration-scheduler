@@ -117,9 +117,9 @@ function createAiRouter(deps = {}) {
         id: migration.id,
         source: migration.config?.source,
         destination: migration.config?.destination,
-        missingCount: (reconciliation.missingFiles || []).length,
-        extraCount: (reconciliation.extraFiles || []).length,
-        sizeMismatchCount: (reconciliation.sizeDifferences || []).length,
+        missingCount: reconciliation.counts?.missing ?? (reconciliation.missingFiles || []).length,
+        extraCount: reconciliation.counts?.extra ?? (reconciliation.extraFiles || []).length,
+        sizeMismatchCount: reconciliation.counts?.size ?? (reconciliation.sizeDifferences || []).length,
         samplePaths: samplePaths(reconciliation)
       });
       const insight = await complete(prompt);
