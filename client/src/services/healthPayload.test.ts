@@ -1,15 +1,17 @@
 import { readServerHealth } from './api';
 
-jest.mock('axios', () => ({
-  create: () => ({
-    get: jest.fn(),
-    post: jest.fn(),
-    put: jest.fn(),
-    interceptors: {
-      request: { use: jest.fn() },
-      response: { use: jest.fn() }
-    }
-  })
+vi.mock('axios', () => ({
+  default: {
+    create: () => ({
+      get: vi.fn(),
+      post: vi.fn(),
+      put: vi.fn(),
+      interceptors: {
+        request: { use: vi.fn() },
+        response: { use: vi.fn() }
+      }
+    })
+  }
 }));
 
 test('accepts the server health payload without a success envelope', () => {

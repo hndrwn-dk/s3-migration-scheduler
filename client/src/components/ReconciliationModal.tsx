@@ -310,7 +310,7 @@ const ReconciliationModal: React.FC<ReconciliationModalProps> = ({ migration, is
           )}
 
           {/* Debug Information */}
-          {process.env.NODE_ENV === 'development' && (
+          {import.meta.env.DEV && (
             <div className="border border-gray-200 rounded-lg p-4 bg-gray-50 mb-4">
               <h4 className="text-sm font-semibold text-gray-700 mb-2">Debug Info</h4>
               <div className="text-xs text-gray-600 space-y-1">

@@ -157,16 +157,9 @@ jobs:
           key: ${{ runner.os }}-node-${{ hashFiles('**/package-lock.json') }}
 
       - name: 🧪 Run frontend tests
-        run: cd client && npm test -- --coverage --watchAll=false || echo "No test script found"
+        run: cd client && npm test || echo "No test script found"
         env:
           CI: true
-
-      - name: 📊 Upload frontend coverage
-        uses: codecov/codecov-action@v3
-        with:
-          file: ./client/coverage/lcov.info
-          flags: frontend
-          fail_ci_if_error: false
 
   build-frontend:
     name: 🏗️ Build Frontend
