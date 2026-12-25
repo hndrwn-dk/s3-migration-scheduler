@@ -3,7 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import ConfigureTab from './ConfigureTab';
 import { bucketService } from '../services/api';
 
-jest.mock('../services/api', () => ({
+vi.mock('../services/api', () => ({
   bucketService: {}
 }));
 

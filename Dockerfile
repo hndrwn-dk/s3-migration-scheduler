@@ -36,7 +36,9 @@ COPY client/package*.json ./client/
 
 # Install and build dependencies from scratch in Linux environment
 RUN cd server && npm ci --omit=dev && npm cache clean --force
-RUN cd client && npm ci && npm cache clean --force
+# npm skips the native part of the build tool without an error when its download
+# fails, so load it here. Otherwise Docker keeps the incomplete step.
+RUN cd client && npm ci && node -e "import('vite')" && npm cache clean --force
 
 # Copy and build frontend
 COPY client/ ./client/

@@ -18,7 +18,7 @@ class WebSocketService {
     }
 
     this.isConnecting = true;
-    const wsUrl = process.env.REACT_APP_WS_URL || 'ws://localhost:5000';
+    const wsUrl = import.meta.env.REACT_APP_WS_URL || 'ws://localhost:5000';
     
     try {
       console.log(`Attempting WebSocket connection to ${wsUrl} (attempt ${this.reconnectAttempts + 1}/${this.maxReconnectAttempts})`);

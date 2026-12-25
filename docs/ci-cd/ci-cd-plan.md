@@ -258,7 +258,7 @@ artifacts/
 
 ### **Test Levels**
 ```
-Unit Tests (Jest)
+Unit Tests (Vitest)
 ├── Backend API tests
 ├── Frontend component tests
 └── Utility function tests

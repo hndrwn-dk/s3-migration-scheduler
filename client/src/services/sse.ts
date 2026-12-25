@@ -19,7 +19,7 @@ class SSEService {
   private url: string;
 
   constructor() {
-    this.url = `${process.env.REACT_APP_API_URL || 'http://localhost:5000/api'}/migration/stream`;
+    this.url = `${import.meta.env.REACT_APP_API_URL || 'http://localhost:5000/api'}/migration/stream`;
     this.connect();
   }
 
