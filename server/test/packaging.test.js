@@ -20,7 +20,9 @@ const LOCAL_FILES = [
   'copy.db',
   'copy.db-journal',
   'copy.sqlite',
-  'copy.sqlite3'
+  'copy.sqlite3',
+  '.omc/state/session.json',
+  '.claude/settings.local.json'
 ];
 
 const RUNTIME_FILES = [
@@ -97,6 +99,11 @@ test('the Docker build context leaves out local server files', () => {
   assert.deepStrictEqual(included, []);
 });
 
+test('the Docker build context leaves out local tool files and the desktop apps', () => {
+  const files = ['.omc/state/session.json', 'client/.omc/state/session.json', '.claude/settings.local.json', 'electron-app/main.js', 'tauri-app/package.json'];
+  assert.deepStrictEqual(files.filter(dockerContextIncludes), []);
+});
+
 test('the Docker build context keeps the server source', () => {
   const missing = RUNTIME_FILES.filter((file) => !dockerContextIncludes(`server/${file}`));
   assert.deepStrictEqual(missing, []);
@@ -112,8 +119,8 @@ test('the desktop package keeps the server source and its modules', () => {
   assert.deepStrictEqual(missing, []);
 });
 
-test('the desktop app files leave out environment files', () => {
-  const included = ['.env', '.env.local'].filter((file) => builderIncludes(build.files, file));
+test('the desktop app files leave out environment and local tool files', () => {
+  const included = ['.env', '.env.local', '.omc/state/session.json'].filter((file) => builderIncludes(build.files, file));
   assert.deepStrictEqual(included, []);
   assert.strictEqual(builderIncludes(build.files, 'main.js'), true);
 });
@@ -130,4 +137,21 @@ test('the Docker image stores its data in the folders that docker-compose.yml ke
 test('the desktop package keeps the history of earlier versions', () => {
   assert.ok(fs.existsSync(path.join(repoRoot, 'electron-app', build.nsis.include)));
   assert.strictEqual(builderIncludes(build.files, 'keepHistory.js'), true);
+});
+
+test('the Tauri package has the same version as the server and the Node.js version of the Docker image', () => {
+  const read = (file) => fs.readFileSync(path.join(repoRoot, file), 'utf8');
+  const { version } = JSON.parse(read('server/package.json'));
+
+  assert.strictEqual(JSON.parse(read('tauri-app/package.json')).version, version);
+  assert.strictEqual(read('tauri-app/src-tauri/Cargo.toml').match(/^version = "(.+)"/m)[1], version);
+  assert.strictEqual(
+    read('tauri-app/scripts/prepare.mjs').match(/NODE_VERSION = '(.+)'/)[1],
+    read('Dockerfile').match(/^FROM node:([\d.]+)/m)[1]
+  );
+});
+
+test('the page in the Tauri window has no access to the computer', () => {
+  const config = JSON.parse(fs.readFileSync(path.join(repoRoot, 'tauri-app/src-tauri/tauri.conf.json'), 'utf8'));
+  assert.deepStrictEqual(config.app.security.capabilities, []);
 });

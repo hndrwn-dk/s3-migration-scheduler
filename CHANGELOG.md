@@ -7,7 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [1.3.0]
+### Added
+- A lightweight Windows app built with Tauri, as a preview next to the Electron app. It includes Node.js, uses the same migration history, and asks before it closes during a migration. See `tauri-app/README.md`
+
+### Fixed
+- Docker and desktop builds leave out the local state of developer tools
+- Starting the app a second time no longer marks the running migrations of the first one as failed
+
+## [1.3.0] - 2026-12-25
 
 ### Changed
 - `DB_PATH` and `LOG_PATH` choose where the server stores its database and logs. They were ignored before

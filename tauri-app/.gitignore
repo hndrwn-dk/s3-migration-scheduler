@@ -1,0 +1,4 @@
+stage/
+downloads/
+src-tauri/target/
+src-tauri/gen/
