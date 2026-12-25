@@ -38,10 +38,21 @@ function toPublicAiSettings(config) {
   };
 }
 
+// A key belongs to one provider: same scheme, host and port.
+function isSameProvider(first, second) {
+  try {
+    return new URL(first).origin === new URL(second).origin;
+  } catch (error) {
+    return false;
+  }
+}
+
 function resolveAiConfig({ stored, env = {} }) {
-  const baseUrl = String((stored && stored.baseUrl) || env.AI_BASE_URL || 'https://api.openai.com/v1').replace(/\/+$/, '');
+  const envBaseUrl = env.AI_BASE_URL || 'https://api.openai.com/v1';
+  const baseUrl = String((stored && stored.baseUrl) || envBaseUrl).replace(/\/+$/, '');
   const model = String((stored && stored.model) || env.AI_MODEL || 'gpt-4o-mini');
-  const apiKey = String((stored && stored.apiKey) || env.AI_API_KEY || '');
+  const envKey = isSameProvider(baseUrl, envBaseUrl) ? env.AI_API_KEY : '';
+  const apiKey = String((stored && stored.apiKey) || envKey || '');
   return { baseUrl, model, apiKey };
 }
 
@@ -210,6 +221,7 @@ module.exports = {
   stripCredentials,
   truncateTail,
   toPublicAiSettings,
+  isSameProvider,
   resolveAiConfig,
   parseAssistantContent,
   normalizeInsight,

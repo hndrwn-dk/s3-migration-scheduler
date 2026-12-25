@@ -160,7 +160,7 @@ echo Image: %FULL_IMAGE_NAME%
 echo Tags: %VERSION%, v%VERSION%, %LATEST_TAG%
 echo.
 echo Quick deployment commands:
-echo    docker run -d -p 5000:5000 %VERSION_TAG%
+echo    docker run -d -p 127.0.0.1:5000:5000 %VERSION_TAG%
 echo    docker-compose up -d
 echo.
 echo Docker Hub: https://hub.docker.com/r/%DOCKER_USERNAME%/%IMAGE_NAME%

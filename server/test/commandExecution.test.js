@@ -14,6 +14,18 @@ fs.writeFileSync(preload, `
   const path = require('path');
   const args = process.argv.slice(1);
   if (args.length) args[0] = path.basename(args[0]);
+  // The alias lookup is answered here and left out of the recorded calls.
+  if (args.join(' ') === 'alias list --json') {
+    if (process.env.FAKE_MC_ALIAS_LIST === 'fail') process.exit(1);
+    if (process.env.FAKE_MC_ALIAS_LIST === 'garbled') {
+      process.stdout.write('not json\\n');
+      process.exit(0);
+    }
+    for (const alias of ['source-aws', 'target-aws']) {
+      process.stdout.write(JSON.stringify({ status: 'success', alias, secretKey: 'LIST-MARKER' }) + '\\n');
+    }
+    process.exit(0);
+  }
   require('fs').appendFileSync(process.env.FAKE_MC_ARGS_FILE, JSON.stringify(args) + '\\n');
   if (process.env.FAKE_MC_FAIL) process.exit(1);
   process.stdout.write(JSON.stringify({ key: 'bucket-a/', type: 'folder', size: 7 }) + '\\n');
@@ -42,6 +54,7 @@ process.env.NODE_OPTIONS = `--require "${preload}"`;
 const minioClient = require('../services/minioClient');
 const streamingReconciliation = require('../services/streamingReconciliation');
 const bucketRoutes = require('../routes/buckets');
+const { assertS3Path } = require('../services/mcCommand');
 
 const SHELL_TEXT = '$(echo x) & echo y; `echo z` "q" %PATH%';
 
@@ -198,7 +211,7 @@ test('mirror passes options and paths to mc as separate arguments', async () => 
     }
   };
   // Stop the post-copy reconciliation: only the mirror call matters here.
-  minioClient.performReconciliation = async () => {};
+  minioClient.startReconciliation = async () => {};
   await minioClient.executeMigration(migration);
   await new Promise((resolve) => migration.process.once('close', resolve));
   assert.deepStrictEqual(recordedCalls()[0], [
@@ -214,6 +227,8 @@ test('startMigration rejects malformed paths and options', async () => {
   const bad = [
     { ...good, source: '--config-dir/x' },
     { ...good, source: 'source-aws/../etc' },
+    { ...good, source: 'source-aws/bucket/a\\..\\..\\b' },
+    { ...good, destination: 'target-aws/bucket/a/..\\b' },
     { ...good, destination: 'target-aws/buck;et' },
     { ...good, destination: 'target-aws/bucket/line\nbreak' },
     { ...good, source: ['source-aws/bucket'] },
@@ -227,6 +242,91 @@ test('startMigration rejects malformed paths and options', async () => {
       (error) => error.status === 400,
       JSON.stringify(config)
     );
+  }
+  assert.deepStrictEqual(recordedCalls(), []);
+});
+
+test('backslashes stay allowed inside a prefix', () => {
+  const value = 'source-aws/bucket/a\\b..c';
+  assert.strictEqual(assertS3Path(value), value);
+});
+
+function storedMigration(id, config) {
+  return {
+    id,
+    logFile: path.join(tmpDir, `${id}.log`),
+    status: 'starting',
+    startTime: new Date().toISOString(),
+    errors: [],
+    stats: {},
+    config: { options: {}, ...config }
+  };
+}
+
+test('startMigration requires both aliases to be configured', async () => {
+  for (const config of [
+    { source: 'other/bucket', destination: 'target-aws/bucket' },
+    { source: 'source-aws/bucket', destination: 'other/bucket' },
+    { source: 'SOURCE-AWS/bucket', destination: 'target-aws/bucket' }
+  ]) {
+    await assert.rejects(
+      minioClient.startMigration(config),
+      (error) => error.status === 400 && /not configured/.test(error.message),
+      JSON.stringify(config)
+    );
+  }
+  assert.deepStrictEqual(recordedCalls(), []);
+});
+
+test('a stored migration checks its aliases again when it runs', async () => {
+  const migration = storedMigration('m3', { source: 'other/bucket', destination: 'target-aws/bucket' });
+  await minioClient.startScheduledMigration(migration);
+  assert.strictEqual(migration.status, 'failed');
+  assert.match(migration.errors.join(), /not configured/);
+  assert.strictEqual(migration.process, undefined);
+  assert.deepStrictEqual(recordedCalls(), []);
+});
+
+test('bucket listing and details require a configured alias', async () => {
+  await withServer(async (base) => {
+    for (const route of ['list/other', 'info/other/bucket', 'analyze/other/bucket']) {
+      const res = await fetch(`${base}/${route}`);
+      assert.strictEqual(res.status, 400, route);
+    }
+  });
+  assert.deepStrictEqual(recordedCalls(), []);
+});
+
+test('nothing starts when the alias list cannot be read', async (t) => {
+  const lines = [];
+  for (const method of ['log', 'warn', 'error']) {
+    t.mock.method(console, method, (...args) => lines.push(require('util').format(...args)));
+  }
+  const config = { source: 'source-aws/bucket', destination: 'target-aws/bucket' };
+  try {
+    for (const mode of ['fail', 'garbled']) {
+      process.env.FAKE_MC_ALIAS_LIST = mode;
+      await assert.rejects(minioClient.startMigration({ ...config }), mode);
+      await assert.rejects(minioClient.executeMigration(storedMigration(`m4-${mode}`, config)), mode);
+      await assert.rejects(minioClient.listBuckets('source-aws'), mode);
+    }
+  } finally {
+    delete process.env.FAKE_MC_ALIAS_LIST;
+  }
+  await minioClient.listBuckets('source-aws');
+  assert.deepStrictEqual(recordedCalls(), [['ls', 'source-aws', '--json']]);
+  assert.doesNotMatch(lines.join('\n'), /LIST-MARKER/);
+});
+
+test('a migration stopped before its copy begins does not start', async () => {
+  for (const stop of ['pauseMigration', 'cancelMigration']) {
+    const migration = storedMigration(`m5-${stop}`, { source: 'source-aws/bucket', destination: 'target-aws/bucket' });
+    minioClient.activeMigrations.set(migration.id, migration);
+    const running = minioClient.executeMigration(migration);
+    await minioClient[stop](migration.id);
+    await running;
+    assert.strictEqual(migration.process, undefined, stop);
+    assert.strictEqual(migration.status, stop === 'pauseMigration' ? 'paused' : 'cancelled');
   }
   assert.deepStrictEqual(recordedCalls(), []);
 });

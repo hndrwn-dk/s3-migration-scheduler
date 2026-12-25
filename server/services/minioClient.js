@@ -7,6 +7,7 @@ const database = require('./database');
 const { resolveProcessExitStatus, canResumeMigration } = require('./migrationExitStatus');
 const streamingReconciliation = require('./streamingReconciliation');
 const {
+  invalid,
   assertAlias,
   assertBucketName,
   assertS3Path,
@@ -23,6 +24,33 @@ const LISTING_MAX_BUFFER = 256 * 1024 * 1024;
 
 // Buckets with more objects than this use the large-scale reconciliation.
 const LARGE_SCALE_THRESHOLD = 100000;
+
+// Each size lookup starts mc, so only a few run at once across all migrations.
+// Differences past the limit are still reported, without looked-up sizes.
+const MAX_PARALLEL_SIZE_LOOKUPS = 8;
+const MAX_SIZED_DIFFERENCES = 1000;
+
+function createLimiter(maxActive) {
+  let active = 0;
+  const waiting = [];
+  return async (task) => {
+    if (active < maxActive) {
+      active++;
+    } else {
+      await new Promise((resolve) => waiting.push(resolve));
+    }
+    try {
+      return await task();
+    } finally {
+      // Hand the slot to the next task, or free it.
+      const next = waiting.shift();
+      if (next) next();
+      else active--;
+    }
+  };
+}
+
+const limitSizeLookups = createLimiter(MAX_PARALLEL_SIZE_LOOKUPS);
 
 class MinioClientService {
   constructor() {
@@ -215,8 +243,40 @@ class MinioClientService {
     });
   }
 
+  // Rejects unless every alias is known to mc. The list holds access keys, so
+  // neither its output nor the original error is logged or passed on.
+  async requireConfiguredAliases(...aliases) {
+    const configured = await new Promise((resolve, reject) => {
+      this.runMc(['alias', 'list', '--json'], {}, (error, stdout) => {
+        if (error) {
+          reject(new Error('Could not read the configured aliases'));
+          return;
+        }
+        const names = new Set();
+        stdout.split('\n').forEach((line) => {
+          try {
+            names.add(JSON.parse(line).alias);
+          } catch (parseError) {
+            // Not an alias entry.
+          }
+        });
+        resolve(names);
+      });
+    });
+
+    const missing = aliases.find((alias) => !configured.has(alias));
+    if (missing !== undefined) {
+      throw invalid(`Alias "${missing}" is not configured`);
+    }
+  }
+
+  requireMigrationAliases({ source, destination }) {
+    return this.requireConfiguredAliases(source.split('/')[0], destination.split('/')[0]);
+  }
+
   async listBuckets(aliasName) {
     const args = ['ls', assertAlias(aliasName), '--json'];
+    await this.requireConfiguredAliases(aliasName);
 
     return new Promise((resolve, reject) => {
       this.runMc(args, {}, (error, stdout, stderr) => {
@@ -260,6 +320,7 @@ class MinioClientService {
 
   async getBucketInfo(aliasName, bucketName) {
     const args = ['du', `${assertAlias(aliasName)}/${assertBucketName(bucketName)}`, '--json'];
+    await this.requireConfiguredAliases(aliasName);
 
     return new Promise((resolve, reject) => {
       this.runMc(args, {}, (error, stdout, stderr) => {
@@ -308,6 +369,7 @@ class MinioClientService {
       throw new Error('Invalid migration config: source and destination are required');
     }
     buildMirrorArgs(migrationConfig);
+    await this.requireMigrationAliases(migrationConfig);
 
     const migrationId = uuidv4();
     const logFile = path.join(this.logDir, `migration-${migrationId}.log`);
@@ -465,6 +527,12 @@ class MinioClientService {
     const { source, destination } = migration.config;
     const args = buildMirrorArgs(migration.config);
     const command = describeCommand(args);
+
+    // Scheduled jobs can run long after they were created, so check again.
+    await this.requireMigrationAliases(migration.config);
+    if (migration.stopIntent) {
+      return; // Paused or cancelled during the check.
+    }
 
     console.log(`Starting migration: ${command}`);
 
@@ -1236,7 +1304,7 @@ class MinioClientService {
   }
 
   async getFileSizeFromUrl(fileUrl) {
-    return new Promise((resolve, reject) => {
+    return limitSizeLookups(() => new Promise((resolve, reject) => {
       // Convert HTTPS URL to alias format
       const aliasPath = this.convertUrlToAlias(fileUrl);
       console.log(`Converting URL: ${fileUrl} -> ${aliasPath}`);
@@ -1323,7 +1391,7 @@ class MinioClientService {
           }
         });
       });
-    });
+    }));
   }
 
   async updateReconciliationSizes(migrationId) {
@@ -1337,9 +1405,12 @@ class MinioClientService {
         return null;
       }
 
-      // Update sizes for all differences
-      const updatedDifferences = await Promise.all(
-        migration.reconciliation.differences.map(async (diff) => {
+      // Update sizes that are still missing. Calling this again continues with the rest.
+      const updatedDifferences = migration.reconciliation.differences;
+      const withoutSizes = updatedDifferences.filter((diff) =>
+        (diff.sourceUrl && diff.sourceSize === 0) || (diff.targetUrl && diff.targetSize === 0));
+      await Promise.all(
+        withoutSizes.slice(0, MAX_SIZED_DIFFERENCES).map(async (diff) => {
           try {
             // Get source file size if URL exists
             if (diff.sourceUrl && diff.sourceSize === 0) {
@@ -1357,12 +1428,8 @@ class MinioClientService {
           } catch (error) {
             console.warn(`Failed to update sizes for ${diff.path}:`, error.message);
           }
-          return diff;
         })
       );
-
-      // Update categorized differences as well
-      migration.reconciliation.differences = updatedDifferences;
       
       // Re-categorize with updated sizes
       migration.reconciliation.missingFiles = [];
@@ -1534,7 +1601,10 @@ class MinioClientService {
           }
           
           // Fetch actual file sizes for the differences
-          Promise.all(differences.map(async (diff) => {
+          if (differences.length > MAX_SIZED_DIFFERENCES) {
+            console.warn(`Looking up sizes for the first ${MAX_SIZED_DIFFERENCES} of ${differences.length} differences`);
+          }
+          Promise.all(differences.slice(0, MAX_SIZED_DIFFERENCES).map(async (diff) => {
             try {
               // Get source file size if URL exists
               if (diff.sourceUrl) {
@@ -1552,9 +1622,8 @@ class MinioClientService {
             } catch (error) {
               console.warn(`Failed to get file sizes for ${diff.path}:`, error.message);
             }
-            return diff;
-          })).then(updatedDifferences => {
-            resolve(updatedDifferences);
+          })).then(() => {
+            resolve(differences);
           }).catch(error => {
             console.warn('Error fetching file sizes, returning differences without sizes:', error.message);
             resolve(differences);
@@ -1939,11 +2008,11 @@ class MinioClientService {
       throw new Error('Migration not found');
     }
 
-    if (migration.process) {
+    if (migration.process || migration.status === 'starting') {
       migration.stopIntent = 'cancel';
       migration.status = 'cancelled';
       migration.endTime = new Date().toISOString();
-      migration.process.kill('SIGTERM');
+      migration.process?.kill('SIGTERM');
       this.broadcastMigrationUpdate(migration);
     }
 
