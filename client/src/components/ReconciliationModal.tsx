@@ -165,6 +165,11 @@ const ReconciliationModal: React.FC<ReconciliationModalProps> = ({ migration, is
 
         {/* Differences Details */}
         <div className="space-y-6 max-h-96 overflow-y-auto">
+          {reconciliation.differencesTruncated && (
+            <p className="text-sm text-gray-600">
+              Only the first 1,000 differences of each kind are listed.
+            </p>
+          )}
           
           {/* Missing Files */}
           {reconciliation.missingFiles && reconciliation.missingFiles.length > 0 && (
@@ -172,7 +177,7 @@ const ReconciliationModal: React.FC<ReconciliationModalProps> = ({ migration, is
               <div className="flex items-center mb-3">
                 {getDifferenceIcon('missing')}
                 <h4 className="text-md font-semibold text-gray-900 ml-2">
-                  Missing Files ({reconciliation.missingFiles.length})
+                  Missing Files ({reconciliation.counts?.missing ?? reconciliation.missingFiles.length})
                 </h4>
               </div>
               <p className="text-sm text-gray-600 mb-3">
@@ -206,7 +211,7 @@ const ReconciliationModal: React.FC<ReconciliationModalProps> = ({ migration, is
               <div className="flex items-center mb-3">
                 {getDifferenceIcon('extra')}
                 <h4 className="text-md font-semibold text-gray-900 ml-2">
-                  Extra Files ({reconciliation.extraFiles.length})
+                  Extra Files ({reconciliation.counts?.extra ?? reconciliation.extraFiles.length})
                 </h4>
               </div>
               <p className="text-sm text-gray-600 mb-3">
@@ -240,7 +245,7 @@ const ReconciliationModal: React.FC<ReconciliationModalProps> = ({ migration, is
               <div className="flex items-center mb-3">
                 {getDifferenceIcon('size')}
                 <h4 className="text-md font-semibold text-gray-900 ml-2">
-                  Size Differences ({reconciliation.sizeDifferences.length})
+                  Size Differences ({reconciliation.counts?.size ?? reconciliation.sizeDifferences.length})
                 </h4>
               </div>
               <p className="text-sm text-gray-600 mb-3">
@@ -265,7 +270,7 @@ const ReconciliationModal: React.FC<ReconciliationModalProps> = ({ migration, is
           {reconciliation.differences && reconciliation.differences.length > 0 && 
            reconciliation.differences.some(diff => 
              typeof diff === 'string' || 
-             (diff.path && !diff.path.startsWith('unknown-') && diff.status !== 'success')
+             (diff.path && diff.status !== 'success')
            ) && (
             <div className="border rounded-lg p-4">
               <div className="flex items-center mb-3">
@@ -273,7 +278,7 @@ const ReconciliationModal: React.FC<ReconciliationModalProps> = ({ migration, is
                 <h4 className="text-md font-semibold text-gray-900 ml-2">
                   Other Differences ({reconciliation.differences.filter(diff => 
                     typeof diff === 'string' || 
-                    (diff.path && !diff.path.startsWith('unknown-') && diff.status !== 'success')
+                    (diff.path && diff.status !== 'success')
                   ).length})
                 </h4>
               </div>
@@ -284,7 +289,7 @@ const ReconciliationModal: React.FC<ReconciliationModalProps> = ({ migration, is
                 {reconciliation.differences
                   .filter(diff => 
                     typeof diff === 'string' || 
-                    (diff.path && !diff.path.startsWith('unknown-') && diff.status !== 'success')
+                    (diff.path && diff.status !== 'success')
                   )
                   .map((diff, index) => (
                     <div key={index} className="text-sm text-yellow-800 py-2 border-b border-yellow-100 last:border-b-0">

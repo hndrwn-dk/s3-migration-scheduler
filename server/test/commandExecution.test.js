@@ -28,7 +28,7 @@ fs.writeFileSync(preload, `
   }
   require('fs').appendFileSync(process.env.FAKE_MC_ARGS_FILE, JSON.stringify(args) + '\\n');
   if (process.env.FAKE_MC_FAIL) process.exit(1);
-  process.stdout.write(JSON.stringify({ key: 'bucket-a/', type: 'folder', size: 7 }) + '\\n');
+  process.stdout.write(JSON.stringify({ status: 'same', key: 'bucket-a/', type: 'folder', size: 7 }) + '\\n');
   process.exit(0);
 `);
 

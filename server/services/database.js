@@ -46,6 +46,7 @@ class DatabaseService {
         reconciliation_missing_files TEXT DEFAULT '[]',
         reconciliation_extra_files TEXT DEFAULT '[]',
         reconciliation_size_differences TEXT DEFAULT '[]',
+        reconciliation_counts TEXT,
         scheduled_time TEXT,
         execution_status TEXT DEFAULT 'immediate',
         created_at TEXT DEFAULT CURRENT_TIMESTAMP,
@@ -123,6 +124,11 @@ class DatabaseService {
       if (!hasExecutionStatus) {
         console.log('Adding execution_status column to migrations table');
         this.db.exec("ALTER TABLE migrations ADD COLUMN execution_status TEXT DEFAULT 'immediate'");
+      }
+
+      if (!columns.some(col => col.name === 'reconciliation_counts')) {
+        console.log('Adding reconciliation_counts column to migrations table');
+        this.db.exec('ALTER TABLE migrations ADD COLUMN reconciliation_counts TEXT');
       }
 
       if (!hasScheduledTime || !hasExecutionStatus) {
@@ -227,13 +233,14 @@ class DatabaseService {
           if (updates[key]) {
             fields.push('reconciliation_status = ?', 'reconciliation_differences = ?',
                        'reconciliation_missing_files = ?', 'reconciliation_extra_files = ?',
-                       'reconciliation_size_differences = ?');
+                       'reconciliation_size_differences = ?', 'reconciliation_counts = ?');
             values.push(
               updates[key].status || null,
               JSON.stringify(updates[key].differences || []),
               JSON.stringify(updates[key].missingFiles || []),
               JSON.stringify(updates[key].extraFiles || []),
-              JSON.stringify(updates[key].sizeDifferences || [])
+              JSON.stringify(updates[key].sizeDifferences || []),
+              updates[key].counts ? JSON.stringify(updates[key].counts) : null
             );
           }
           break;
@@ -390,6 +397,10 @@ class DatabaseService {
       console.warn(`Migration ${row.id} has null config: source=${row.config_source}, dest=${row.config_destination}`);
     }
 
+    // Exact totals. The lists can be shortened.
+    const counts = row.reconciliation_counts ? JSON.parse(row.reconciliation_counts) : undefined;
+    const differences = JSON.parse(row.reconciliation_differences || '[]');
+
     return {
       id: row.id,
       config: {
@@ -412,7 +423,9 @@ class DatabaseService {
       },
       reconciliation: row.reconciliation_status ? {
         status: row.reconciliation_status,
-        differences: JSON.parse(row.reconciliation_differences || '[]'),
+        differences,
+        counts,
+        differencesTruncated: counts ? counts.total > differences.length : false,
         missingFiles: JSON.parse(row.reconciliation_missing_files || '[]'),
         extraFiles: JSON.parse(row.reconciliation_extra_files || '[]'),
         sizeDifferences: JSON.parse(row.reconciliation_size_differences || '[]')

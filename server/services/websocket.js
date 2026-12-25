@@ -75,10 +75,16 @@ function handleClientMessage(clientId, data) {
 }
 
 function broadcast(message, topic = null) {
-  const data = JSON.stringify({
-    timestamp: new Date().toISOString(),
-    ...message
-  });
+  let data;
+  try {
+    data = JSON.stringify({
+      timestamp: new Date().toISOString(),
+      ...message
+    });
+  } catch (error) {
+    console.error(`Could not send a ${message.type} message:`, error);
+    return;
+  }
 
   clients.forEach((client, clientId) => {
     if (client.ws.readyState === WebSocket.OPEN) {
