@@ -88,19 +88,18 @@ app.use((req, res) => {
 // Initialize WebSocket server
 const wss = initializeWebSocket(server, { verifyClient: requestGuard.verifyClient });
 
-// Fix any stuck migrations from previous server shutdown
-const database = require('./services/database');
-database.fixStuckMigrations();
-
-// Initialize cron migration scheduler
+const minioClient = require('./services/minioClient');
 const cronScheduler = require('./services/cronScheduler');
-cronScheduler.start();
-console.log('Cron migration scheduler initialized');
 
 const PORT = process.env.PORT || 5000;
 const HOST = resolveListenHost();
 
+// Another server that uses this port may share the database. Its running
+// migrations are not stuck, so touch them only after getting the port.
 server.listen(PORT, HOST, () => {
+  minioClient.failUnfinishedMigrations();
+  cronScheduler.start();
+  console.log('Cron migration scheduler initialized');
   console.log(`Server running on port ${PORT} (${HOST})`);
   console.log(`Dashboard available at http://localhost:${PORT}`);
   console.log(`WebSocket server initialized`);
