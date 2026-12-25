@@ -31,6 +31,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - Updating the desktop app or replacing the Docker container no longer removes the migration history
 - The Docker image builds again. The MinIO client is no longer available from its earlier address
+- S3 connections can be saved in the Docker container. The user it runs as had no home folder before
 - A migration is marked `failed`, with the MinIO client's message, when its buckets cannot be listed or compared after the copy. It was marked `verified` before
 - Buckets with more than a few thousand objects are counted in full during reconciliation
 - Every difference the MinIO client reports is counted, including folder markers (keys that end in `/`) and names that start with `unknown`. A migration with only such differences was marked `verified` before
