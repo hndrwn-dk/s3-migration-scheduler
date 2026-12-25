@@ -7,6 +7,7 @@ const database = require('./database');
 const { resolveProcessExitStatus, canResumeMigration } = require('./migrationExitStatus');
 const streamingReconciliation = require('./streamingReconciliation');
 const {
+  invalid,
   assertAlias,
   assertBucketName,
   assertS3Path,
@@ -212,8 +213,40 @@ class MinioClientService {
     });
   }
 
+  // Rejects unless every alias is known to mc. The list holds access keys, so
+  // neither its output nor the original error is logged or passed on.
+  async requireConfiguredAliases(...aliases) {
+    const configured = await new Promise((resolve, reject) => {
+      this.runMc(['alias', 'list', '--json'], {}, (error, stdout) => {
+        if (error) {
+          reject(new Error('Could not read the configured aliases'));
+          return;
+        }
+        const names = new Set();
+        stdout.split('\n').forEach((line) => {
+          try {
+            names.add(JSON.parse(line).alias);
+          } catch (parseError) {
+            // Not an alias entry.
+          }
+        });
+        resolve(names);
+      });
+    });
+
+    const missing = aliases.find((alias) => !configured.has(alias));
+    if (missing !== undefined) {
+      throw invalid(`Alias "${missing}" is not configured`);
+    }
+  }
+
+  requireMigrationAliases({ source, destination }) {
+    return this.requireConfiguredAliases(source.split('/')[0], destination.split('/')[0]);
+  }
+
   async listBuckets(aliasName) {
     const args = ['ls', assertAlias(aliasName), '--json'];
+    await this.requireConfiguredAliases(aliasName);
 
     return new Promise((resolve, reject) => {
       this.runMc(args, {}, (error, stdout, stderr) => {
@@ -257,6 +290,7 @@ class MinioClientService {
 
   async getBucketInfo(aliasName, bucketName) {
     const args = ['du', `${assertAlias(aliasName)}/${assertBucketName(bucketName)}`, '--json'];
+    await this.requireConfiguredAliases(aliasName);
 
     return new Promise((resolve, reject) => {
       this.runMc(args, {}, (error, stdout, stderr) => {
@@ -305,6 +339,7 @@ class MinioClientService {
       throw new Error('Invalid migration config: source and destination are required');
     }
     buildMirrorArgs(migrationConfig);
+    await this.requireMigrationAliases(migrationConfig);
 
     const migrationId = uuidv4();
     const logFile = path.join(this.logDir, `migration-${migrationId}.log`);
@@ -462,6 +497,12 @@ class MinioClientService {
     const { source, destination } = migration.config;
     const args = buildMirrorArgs(migration.config);
     const command = describeCommand(args);
+
+    // Scheduled jobs can run long after they were created, so check again.
+    await this.requireMigrationAliases(migration.config);
+    if (migration.stopIntent) {
+      return; // Paused or cancelled during the check.
+    }
 
     console.log(`Starting migration: ${command}`);
 
@@ -1921,11 +1962,11 @@ class MinioClientService {
       throw new Error('Migration not found');
     }
 
-    if (migration.process) {
+    if (migration.process || migration.status === 'starting') {
       migration.stopIntent = 'cancel';
       migration.status = 'cancelled';
       migration.endTime = new Date().toISOString();
-      migration.process.kill('SIGTERM');
+      migration.process?.kill('SIGTERM');
       this.broadcastMigrationUpdate(migration);
     }
 

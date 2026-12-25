@@ -32,10 +32,11 @@ function assertS3Path(value, label = 'Path') {
   if (!isPlainText(value)) {
     throw invalid(`${label} must be in the form alias/bucket or alias/bucket/prefix`);
   }
-  const [alias, bucket, ...prefix] = value.split('/');
+  const [alias, bucket] = value.split('/');
   assertAlias(alias);
   assertBucketName(bucket);
-  if (prefix.includes('..')) {
+  // Both separators count: mc accepts either on Windows.
+  if (value.split(/[\\/]/).includes('..')) {
     throw invalid(`${label} cannot contain ".."`);
   }
   return value;
@@ -114,6 +115,7 @@ function describeCommand(args) {
 }
 
 module.exports = {
+  invalid,
   assertAlias,
   assertBucketName,
   assertS3Path,

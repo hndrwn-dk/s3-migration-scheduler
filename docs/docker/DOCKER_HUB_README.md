@@ -29,7 +29,7 @@ If you find this project helpful, you can support me here:
 # Pull and run from Docker Hub
 docker run -d \
   --name s3-migration-scheduler \
-  -p 5000:5000 \
+  -p 127.0.0.1:5000:5000 \
   -e NODE_ENV=production \
   -v s3-migration-data:/app/data \
   -v s3-migration-logs:/app/logs \
@@ -38,6 +38,8 @@ docker run -d \
 # Access web interface
 open http://localhost:5000
 ```
+
+The port is published on this machine only. The app has no login, so put a reverse proxy with authentication in front before opening it to a network.
 
 ### Option 2: Docker Compose
 ```bash
