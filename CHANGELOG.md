@@ -16,8 +16,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Migrations, bucket listings and bucket details need aliases that are already configured. Migrations check again when they run
 - The assistant API key is kept for the server it was entered for. Enter it again after changing the base URL to another server. `AI_API_KEY` is used only with the server in `AI_BASE_URL`
 - Migrations no longer stop after five minutes
+- Reconciliation looks up object sizes a few at a time, for the first 1,000 differences. Every difference is still listed and counted
 - Docker image moved to Node.js 22
 - Docker and desktop builds package only the server source and its modules. Local data, logs and `.env` files stay on the build machine, so pass settings to the container as environment variables
+
+### Fixed
+- A migration is marked `failed`, with the MinIO client's message, when its buckets cannot be listed or compared after the copy. It was marked `verified` before
+- Buckets with more than a few thousand objects are counted in full during reconciliation
 
 ### Removed
 - `POST /api/buckets/test-command`

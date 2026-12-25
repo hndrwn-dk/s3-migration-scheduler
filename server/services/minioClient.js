@@ -14,8 +14,40 @@ const {
   assertEndpoint,
   assertCredential,
   buildMirrorArgs,
+  findMcError,
   describeCommand
 } = require('./mcCommand');
+
+// execFile stops mc after 1 MB of output by default, which is only a few
+// thousand objects.
+const LISTING_MAX_BUFFER = 256 * 1024 * 1024;
+
+// Each size lookup starts mc, so only a few run at once across all migrations.
+// Differences past the limit are still reported, without looked-up sizes.
+const MAX_PARALLEL_SIZE_LOOKUPS = 8;
+const MAX_SIZED_DIFFERENCES = 1000;
+
+function createLimiter(maxActive) {
+  let active = 0;
+  const waiting = [];
+  return async (task) => {
+    if (active < maxActive) {
+      active++;
+    } else {
+      await new Promise((resolve) => waiting.push(resolve));
+    }
+    try {
+      return await task();
+    } finally {
+      // Hand the slot to the next task, or free it.
+      const next = waiting.shift();
+      if (next) next();
+      else active--;
+    }
+  };
+}
+
+const limitSizeLookups = createLimiter(MAX_PARALLEL_SIZE_LOOKUPS);
 
 class MinioClientService {
   constructor() {
@@ -932,6 +964,11 @@ class MinioClientService {
         console.log(`🔄 Using traditional reconciliation for ${estimatedSize.estimatedObjects} objects`);
         reconciliationResult = await this.performReconciliation(migration.config.source, migration.config.destination);
       }
+
+      // The streaming service reports failure in its result instead of throwing.
+      if (reconciliationResult.status === 'failed') {
+        throw new Error(reconciliationResult.error || 'Large-scale reconciliation failed');
+      }
       
       migration.reconciliation.status = 'completed';
       migration.reconciliation.endTime = new Date().toISOString();
@@ -1096,9 +1133,29 @@ class MinioClientService {
       }
       
     } catch (error) {
+      migration.status = 'failed';
       migration.reconciliation.status = 'failed';
       migration.reconciliation.error = error.message;
+      migration.reconciliation.endTime = new Date().toISOString();
       migration.errors.push(`Reconciliation failed: ${error.message}`);
+
+      if (migration.logFile) {
+        try {
+          await fs.appendFile(migration.logFile, [
+            '',
+            '==========================================',
+            'DATA RECONCILIATION FAILED',
+            '==========================================',
+            `Migration ID: ${migration.id}`,
+            `Failed at: ${migration.reconciliation.endTime}`,
+            `Error: ${error.message}`,
+            '==========================================',
+            ''
+          ].join('\n'));
+        } catch (logError) {
+          console.warn('Could not write reconciliation failure to log file:', logError.message);
+        }
+      }
     }
 
     this.broadcastMigrationUpdate(migration);
@@ -1135,7 +1192,7 @@ class MinioClientService {
       };
     } catch (error) {
       console.error(`Reconciliation failed for ${source} ↔ ${destination}:`, error);
-      throw new Error(`Reconciliation failed: ${error.message}`);
+      throw error;
     }
   }
 
@@ -1145,10 +1202,13 @@ class MinioClientService {
       const args = ['ls', assertS3Path(bucketPath), '--recursive', '--json'];
       console.log(`Getting bucket stats: ${describeCommand(args)}`);
 
-      this.runMc(args, {}, (error, stdout, stderr) => {
-        if (error) {
-          console.log(`Bucket stats error for ${bucketPath}:`, error.message);
-          resolve({ objectCount: 0, totalSize: 0 }); // Default if bucket is empty or inaccessible
+      this.runMc(args, { maxBuffer: LISTING_MAX_BUFFER }, (error, stdout, stderr) => {
+        // An empty bucket gives no output and exit code 0, so any error is real.
+        const mcError = findMcError(stdout);
+        if (error || mcError) {
+          const reason = mcError || (stderr && stderr.trim()) || error.message;
+          console.error(`Listing ${bucketPath} failed: ${reason}`);
+          reject(new Error(`Listing ${bucketPath} failed: ${reason}`));
           return;
         }
 
@@ -1182,7 +1242,7 @@ class MinioClientService {
           resolve({ objectCount, totalSize });
         } catch (error) {
           console.error(`Parse error in getBucketStats:`, error);
-          resolve({ objectCount: 0, totalSize: 0 });
+          reject(error);
         }
       });
     });
@@ -1226,7 +1286,7 @@ class MinioClientService {
   }
 
   async getFileSizeFromUrl(fileUrl) {
-    return new Promise((resolve, reject) => {
+    return limitSizeLookups(() => new Promise((resolve, reject) => {
       // Convert HTTPS URL to alias format
       const aliasPath = this.convertUrlToAlias(fileUrl);
       console.log(`Converting URL: ${fileUrl} -> ${aliasPath}`);
@@ -1313,7 +1373,7 @@ class MinioClientService {
           }
         });
       });
-    });
+    }));
   }
 
   async updateReconciliationSizes(migrationId) {
@@ -1327,9 +1387,12 @@ class MinioClientService {
         return null;
       }
 
-      // Update sizes for all differences
-      const updatedDifferences = await Promise.all(
-        migration.reconciliation.differences.map(async (diff) => {
+      // Update sizes that are still missing. Calling this again continues with the rest.
+      const updatedDifferences = migration.reconciliation.differences;
+      const withoutSizes = updatedDifferences.filter((diff) =>
+        (diff.sourceUrl && diff.sourceSize === 0) || (diff.targetUrl && diff.targetSize === 0));
+      await Promise.all(
+        withoutSizes.slice(0, MAX_SIZED_DIFFERENCES).map(async (diff) => {
           try {
             // Get source file size if URL exists
             if (diff.sourceUrl && diff.sourceSize === 0) {
@@ -1347,12 +1410,8 @@ class MinioClientService {
           } catch (error) {
             console.warn(`Failed to update sizes for ${diff.path}:`, error.message);
           }
-          return diff;
         })
       );
-
-      // Update categorized differences as well
-      migration.reconciliation.differences = updatedDifferences;
       
       // Re-categorize with updated sizes
       migration.reconciliation.missingFiles = [];
@@ -1404,18 +1463,25 @@ class MinioClientService {
       const args = ['diff', assertS3Path(source, 'Source'), assertS3Path(destination, 'Destination'), '--json'];
       console.log(`Comparing directories: ${describeCommand(args)}`);
 
-      this.runMc(args, {}, (error, stdout, stderr) => {
+      this.runMc(args, { maxBuffer: LISTING_MAX_BUFFER }, (error, stdout, stderr) => {
         console.log(`mc diff output - Error: ${!!error}, Stdout length: ${stdout?.length || 0}, Stderr: ${stderr}`);
         
-        // mc diff returns exit code 1 when differences are found, but this is normal
-        if (error && !stdout && stderr) {
-          console.error(`Directory comparison failed: ${stderr}`);
-          reject(new Error(`Directory comparison failed: ${stderr || error.message}`));
+        const fail = (reason) => {
+          console.error(`Directory comparison failed: ${reason}`);
+          reject(new Error(`Directory comparison failed: ${reason}`));
+        };
+
+        // Exit code 1 is normal when differences are found. Any other error, or an
+        // error line in the output, means the comparison is incomplete.
+        const mcError = findMcError(stdout);
+        const failureReason = mcError || (stderr && stderr.trim()) || error?.message;
+        if (mcError || (error && error.code !== 1)) {
+          fail(failureReason);
           return;
         }
 
         try {
-          if (!stdout || stdout.trim() === '') {
+          if (!error && (!stdout || stdout.trim() === '')) {
             console.log('No differences found (empty output)');
             resolve([]);
             return;
@@ -1509,9 +1575,18 @@ class MinioClientService {
           });
 
           console.log(`Found ${differences.length} valid differences`);
+
+          // Exit code 1 without a single difference is a failure, not a match.
+          if (error && differences.length === 0) {
+            fail(failureReason);
+            return;
+          }
           
           // Fetch actual file sizes for the differences
-          Promise.all(differences.map(async (diff) => {
+          if (differences.length > MAX_SIZED_DIFFERENCES) {
+            console.warn(`Looking up sizes for the first ${MAX_SIZED_DIFFERENCES} of ${differences.length} differences`);
+          }
+          Promise.all(differences.slice(0, MAX_SIZED_DIFFERENCES).map(async (diff) => {
             try {
               // Get source file size if URL exists
               if (diff.sourceUrl) {
@@ -1529,16 +1604,14 @@ class MinioClientService {
             } catch (error) {
               console.warn(`Failed to get file sizes for ${diff.path}:`, error.message);
             }
-            return diff;
-          })).then(updatedDifferences => {
-            resolve(updatedDifferences);
+          })).then(() => {
+            resolve(differences);
           }).catch(error => {
             console.warn('Error fetching file sizes, returning differences without sizes:', error.message);
             resolve(differences);
           });
         } catch (parseError) {
-          console.error(`Parse error in compareDirectories:`, parseError);
-          resolve([]); // Return empty array if parsing fails
+          fail(parseError.message);
         }
       });
     });
