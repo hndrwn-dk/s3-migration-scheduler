@@ -217,7 +217,7 @@ ren "%APPDATA%\S3MigrationScheduler\data\migrations.db" "migrations.db.backup"
 ## 🛠️ Build from Source
 
 **Prerequisites:**
-- Node.js 18+
+- Node.js 22.12+
 - Visual Studio Build Tools (for better-sqlite3)
 - Git
 
