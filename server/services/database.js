@@ -2,10 +2,11 @@ const Database = require('better-sqlite3');
 const path = require('path');
 const fs = require('fs-extra');
 const { isSameProvider } = require('./aiClient');
+const { ensureWritableDir, resolveDbPath } = require('./dataPaths');
 
 class DatabaseService {
   constructor(dbPath) {
-    this.dbPath = dbPath || path.join(__dirname, '../data/migrations.db');
+    this.dbPath = dbPath || resolveDbPath();
     this.ensureDataDirectory();
     this.db = new Database(this.dbPath);
     
@@ -18,8 +19,7 @@ class DatabaseService {
   }
 
   ensureDataDirectory() {
-    const dataDir = path.dirname(this.dbPath);
-    fs.ensureDirSync(dataDir);
+    ensureWritableDir(path.dirname(this.dbPath), 'DB_PATH');
   }
 
   initializeTables() {

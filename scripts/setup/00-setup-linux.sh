@@ -71,11 +71,11 @@ if ! command -v mc >/dev/null 2>&1; then
     print_warning "MinIO client (mc) not found"
     echo "Migrations will not work without MinIO client. To install:"
     echo ""
-    echo "  wget https://dl.min.io/client/mc/release/linux-amd64/mc"
+    echo "  wget -O mc https://github.com/minio/mc/releases/download/RELEASE.2025-08-13T08-35-41Z/mc.linux-amd64.RELEASE.2025-08-13T08-35-41Z"
     echo "  chmod +x mc"
     echo "  sudo mv mc /usr/local/bin/"
     echo ""
-    echo "Or visit: https://docs.min.io/docs/minio-client-quickstart-guide.html"
+    echo "Other platforms: https://github.com/minio/mc/releases"
     echo ""
 else
     MC_VERSION=$(mc --version | head -n1)
@@ -202,7 +202,7 @@ echo ""
 
 if ! command -v mc >/dev/null 2>&1; then
     echo "Don't forget to install MinIO client for migrations to work:"
-    echo "   wget https://dl.min.io/client/mc/release/linux-amd64/mc"
+    echo "   wget -O mc https://github.com/minio/mc/releases/download/RELEASE.2025-08-13T08-35-41Z/mc.linux-amd64.RELEASE.2025-08-13T08-35-41Z"
     echo "   chmod +x mc && sudo mv mc /usr/local/bin/"
     echo ""
 fi

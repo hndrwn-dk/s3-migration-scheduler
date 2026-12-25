@@ -6,7 +6,7 @@
 set -e
 
 # Configuration
-VERSION="1.2.0"
+VERSION="1.3.0"
 
 # Colors for output
 RED='\033[0;31m'
@@ -34,7 +34,7 @@ show_usage() {
     echo "  linux    - Build Linux packages (AppImage, deb, rpm, tar.gz)"
     echo "  windows  - Build Windows packages (exe, portable, zip) - requires Windows or Wine"
     echo "  macos    - Build macOS packages (dmg, zip) - requires macOS"
-    echo "  docker   - Build Docker image tagged 1.2.0, v1.2.0, and latest"
+    echo "  docker   - Build Docker image tagged 1.3.0, v1.3.0, and latest"
     echo "  all      - Build for current platform only"
     echo ""
     echo "Examples:"

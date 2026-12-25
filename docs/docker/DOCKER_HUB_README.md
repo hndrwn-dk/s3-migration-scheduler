@@ -107,8 +107,8 @@ services:
       - PORT=5000
       - FRONTEND_URL=http://localhost:5000
     volumes:
-      - ./data:/app/data
-      - ./logs:/app/logs
+      - data:/app/data
+      - logs:/app/logs
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:5000/api/health"]
@@ -141,7 +141,10 @@ MAX_CONCURRENT_MIGRATIONS=5      # Maximum concurrent migrations
 DEFAULT_CHUNK_SIZE=1000         # Default object chunk size
 
 # Database Settings
-DB_PATH=/app/data/migrations.db  # SQLite database path
+DB_PATH=/app/data/migrations.db  # SQLite database path (image default)
+
+# Logs
+LOG_PATH=/app/logs              # Folder for migration logs (image default)
 ```
 
 ## 📁 **Volume Mounts**
@@ -149,16 +152,31 @@ DB_PATH=/app/data/migrations.db  # SQLite database path
 ### Essential Volumes
 ```bash
 # Data persistence
--v ./data:/app/data              # Migration database and user data
--v ./logs:/app/logs              # Application and migration logs
+-v s3-migration-data:/app/data   # Migration database and user data
+-v s3-migration-logs:/app/logs   # Migration logs
 ```
 
-### Docker Named Volumes (Alternative)
+### Keep the Data in a Folder Instead
+The server runs as user `999` in the container. On Linux, give that user access before mounting a folder:
 ```bash
-# Using named volumes
--v s3-migration-data:/app/data   # Migration database and user data
--v s3-migration-logs:/app/logs   # Application and migration logs
+mkdir -p data logs
+sudo chown 999:999 data logs
+# then use -v ./data:/app/data -v ./logs:/app/logs
 ```
+
+### Updating From a Version Before 1.3.0
+Earlier images stored the history outside the mounted folders. Copy it out of the existing container before removing it. Run these commands with your container and volume names:
+```bash
+docker stop s3-migration-scheduler
+docker cp s3-migration-scheduler:/app/server/data ./old-data
+docker cp s3-migration-scheduler:/app/server/logs ./old-logs
+docker run --rm --user root \
+  -v ./old-data:/old/data -v ./old-logs:/old/logs \
+  -v s3-migration-data:/app/data -v s3-migration-logs:/app/logs \
+  hndrwn/s3-migration-scheduler:1.3.0 \
+  sh -c "cp -a /old/data/. /app/data/ && cp -a /old/logs/. /app/logs/ && chown -R 999:999 /app/data /app/logs"
+```
+Then remove the old container and start the new one with the same volumes. S3 aliases are not part of the volumes, so add them again.
 
 ## 🌐 **Access Points**
 

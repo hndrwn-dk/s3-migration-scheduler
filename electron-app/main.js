@@ -3,6 +3,7 @@ const { spawn, exec } = require('child_process');
 const path = require('path');
 const fs = require('fs-extra');
 const windowStateKeeper = require('electron-window-state');
+const { keepHistory } = require('./keepHistory');
 
 // Keep a global reference of the window object
 let mainWindow;
@@ -57,6 +58,11 @@ class S3MigrationApp {
     this.appDataPath = path.join(app.getPath('userData'), 'S3MigrationScheduler');
     this.dataPath = path.join(this.appDataPath, 'data');
     this.logsPath = path.join(this.appDataPath, 'logs');
+    if (this.isDev) {
+      // Share the history of the server started from this source folder.
+      this.dataPath = path.join(this.serverPath, 'data');
+      this.logsPath = path.join(this.serverPath, 'logs');
+    }
 
     // Ensure directories exist
     fs.ensureDirSync(this.appDataPath);
@@ -121,7 +127,25 @@ class S3MigrationApp {
     return path.join(__dirname, 'assets', iconName);
   }
 
+  // The Windows installer has already done this for an installed app. This covers
+  // a new version unpacked over an older one.
+  keepEarlierHistory() {
+    if (this.isDev) {
+      return;
+    }
+    const copied = keepHistory({
+      oldData: path.join(this.serverPath, 'data'),
+      oldLogs: path.join(this.serverPath, 'logs'),
+      newData: this.dataPath,
+      newLogs: this.logsPath
+    });
+    if (copied) {
+      console.log(`Copied the migration history to ${this.dataPath}`);
+    }
+  }
+
   async startServer() {
+    this.keepEarlierHistory();
     return new Promise((resolve, reject) => {
       const serverScript = path.join(this.serverPath, 'index.js');
       

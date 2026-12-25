@@ -117,3 +117,17 @@ test('the desktop app files leave out environment files', () => {
   assert.deepStrictEqual(included, []);
   assert.strictEqual(builderIncludes(build.files, 'main.js'), true);
 });
+
+test('the Docker image stores its data in the folders that docker-compose.yml keeps', () => {
+  const read = (file) => fs.readFileSync(path.join(repoRoot, file), 'utf8');
+  const setting = (name) => read('Dockerfile').match(new RegExp(`^ENV ${name}=(\\S+)$`, 'm'))[1];
+  const mounts = [...read('docker-compose.yml').matchAll(/^\s+- [^:\s]+:(\/app\/\S+)$/gm)].map((match) => match[1]);
+
+  assert.ok(mounts.includes(path.posix.dirname(setting('DB_PATH'))));
+  assert.ok(mounts.includes(setting('LOG_PATH')));
+});
+
+test('the desktop package keeps the history of earlier versions', () => {
+  assert.ok(fs.existsSync(path.join(repoRoot, 'electron-app', build.nsis.include)));
+  assert.strictEqual(builderIncludes(build.files, 'keepHistory.js'), true);
+});

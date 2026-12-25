@@ -12,6 +12,7 @@ const {
   chatCompletion,
   assistantMessages
 } = require('../services/aiClient');
+const { findLogFile } = require('../services/dataPaths');
 
 const LOG_TAIL_LIMIT = 8000;
 
@@ -180,7 +181,7 @@ async function readStoredLogTail(database, migration) {
 
   if (!String(logs).trim() && migration.logFile) {
     try {
-      logs = await fs.readFile(migration.logFile, 'utf8');
+      logs = await fs.readFile(findLogFile(migration.logFile), 'utf8');
     } catch (error) {
       logs = '';
     }

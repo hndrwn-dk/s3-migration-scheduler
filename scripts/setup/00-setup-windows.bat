@@ -50,11 +50,10 @@ if %ERRORLEVEL% neq 0 (
     echo [WARN] MinIO client ^(mc^) not found
     echo Migrations will not work without MinIO client. To install:
     echo.
-    echo   1. Download from: https://dl.min.io/client/mc/release/windows-amd64/mc.exe
+    echo   1. Download from: https://github.com/minio/mc/releases/download/RELEASE.2025-08-13T08-35-41Z/mc.windows-amd64.RELEASE.2025-08-13T08-35-41Z.exe
     echo   2. Rename to mc.exe and add to your PATH
-    echo   3. Or use: winget install MinIO.MinIOClient
     echo.
-    echo Visit: https://docs.min.io/docs/minio-client-quickstart-guide.html
+    echo Other platforms: https://github.com/minio/mc/releases
     echo.
 ) else (
     for /f "tokens=*" %%i in ('mc --version ^| findstr /r "^mc version"') do set MC_VERSION=%%i
@@ -175,7 +174,7 @@ echo =^> Creating start script...
     echo if %%ERRORLEVEL%% neq 0 ^(
     echo     echo Warning: MinIO client ^(mc^) not found in PATH
     echo     echo Migrations will not work without MinIO client installed
-    echo     echo Visit: https://docs.min.io/docs/minio-client-quickstart-guide.html
+    echo     echo Other platforms: https://github.com/minio/mc/releases
     echo     echo.
     echo ^)
     echo.
@@ -204,7 +203,7 @@ echo.
 mc --version >nul 2>&1
 if %ERRORLEVEL% neq 0 (
     echo Don't forget to install MinIO client for migrations to work:
-    echo    Download: https://dl.min.io/client/mc/release/windows-amd64/mc.exe
+    echo    Download: https://github.com/minio/mc/releases/download/RELEASE.2025-08-13T08-35-41Z/mc.windows-amd64.RELEASE.2025-08-13T08-35-41Z.exe
     echo    Or use: winget install MinIO.MinIOClient
     echo.
 )

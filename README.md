@@ -4,7 +4,7 @@
 A comprehensive, enterprise-grade fullstack application for S3 bucket migrations with persistent SQLite database, scheduled migration support, real-time monitoring, and detailed reconciliation tracking. Features a modern React dashboard with TypeScript, node-cron scheduling, dual real-time connections (WebSocket + SSE), and comprehensive migration difference analysis.
 
 ![S3 Bucket Migration UI](https://img.shields.io/badge/Status-Production%20Ready-brightgreen)
-![Version](https://img.shields.io/badge/Version-1.2.0-blue)
+![Version](https://img.shields.io/badge/Version-1.3.0-blue)
 ![Database](https://img.shields.io/badge/Database-SQLite-blue)
 ![Scheduling](https://img.shields.io/badge/Scheduling-node--cron-purple)
 ![Docker](https://img.shields.io/badge/Docker-Hub%20Ready-blue)
@@ -16,7 +16,7 @@ A comprehensive, enterprise-grade fullstack application for S3 bucket migrations
 ## 📑 Table of Contents
 - [☕ Support Me](#-support-me)
 - [🚀 Quick Start](#-quick-start)
-- [🎯 What's New in v1.2.0](#-whats-new-in-v120)
+- [🎯 What's New in v1.3.0](#-whats-new-in-v130)
 - [🎯 What's New in v1.1.0](#-whats-new-in-v110)
 - [📸 Screenshots](#-screenshots)
 - [📦 Installation Guides](#-installation-guides)
@@ -31,6 +31,14 @@ A comprehensive, enterprise-grade fullstack application for S3 bucket migrations
 If you find this project helpful, you can support me here:
 
 [![Ko-fi](https://img.shields.io/badge/Ko--fi-Support%20Me-FF5E5B?style=for-the-badge&logo=ko-fi&logoColor=white)](https://ko-fi.com/hendrawandaryonokarso)
+
+## 🎯 **What's New in v1.3.0**
+
+- Migration history and logs are kept when you update. Docker stores them in the mounted volumes, and the desktop app in your user folder.
+- A migration is marked `verified` only when its buckets were compared in full and match.
+- The server listens on this machine only by default and checks its input more strictly.
+
+Updating a Docker container from an earlier version? [Copy its history first](docs/docker/README.md#updating-from-a-version-before-130).
 
 ## 🎯 **What's New in v1.2.0**
 
@@ -54,7 +62,7 @@ If you find this project helpful, you can support me here:
 
 ### 🌐 **Docker Hub Repository**
 - **Repository**: [hndrwn/s3-migration-scheduler](https://hub.docker.com/r/hndrwn/s3-migration-scheduler)
-- **Tags**: `1.2.0`, `v1.2.0`, `latest`
+- **Tags**: `1.3.0`, `v1.3.0`, `latest`
 - **Architecture**: `linux/amd64`
 
 ## 📸 Screenshots
@@ -110,7 +118,7 @@ Get started in seconds with our pre-built Docker images:
 
 ```bash
 # One-command deployment
-docker run -d -p 127.0.0.1:5000:5000 -v ./data:/app/data hndrwn/s3-migration-scheduler:1.2.0
+docker run -d -p 127.0.0.1:5000:5000 -v s3-migration-data:/app/data -v s3-migration-logs:/app/logs hndrwn/s3-migration-scheduler:1.3.0
 
 # Or use docker-compose for full stack
 git clone https://github.com/hndrwn-dk/s3-migration-scheduler
@@ -154,7 +162,7 @@ npm run dev:stable
 - **[Build from Source](docs/linux/BUILD.md)** - Development setup
 
 ### 📥 **Current Releases**
-- **Latest v1.2.0** - [Available on GitHub Releases](https://github.com/hndrwn-dk/s3-migration-scheduler/releases) after the release packages are published
+- **Latest v1.3.0** - [Available on GitHub Releases](https://github.com/hndrwn-dk/s3-migration-scheduler/releases) after the release packages are published
 - **✅ Docker Images** - [Available on Docker Hub](https://hub.docker.com/r/hndrwn/s3-migration-scheduler)
 
 ## 🏗 Architecture
@@ -238,7 +246,7 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 ### Reporting Issues
 When reporting issues, please include:
 - **Operating System** and version
-- **Application version** (now v1.2.0) or commit hash
+- **Application version** (now v1.3.0) or commit hash
 - **Error messages** and logs
 - **Steps to reproduce** the issue
 - **Expected vs actual behavior**
@@ -247,4 +255,4 @@ When reporting issues, please include:
 
 **Built with ❤️ for the S3 migration community**
 
-*Latest Release: v1.2.0 with an OpenAI-compatible migration assistant*
+*Latest Release: v1.3.0*

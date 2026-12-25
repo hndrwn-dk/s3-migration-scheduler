@@ -97,7 +97,7 @@ lsof -i :5000
 
 **Check server logs:**
 - Desktop app: Look at console output when running from terminal
-- Logs are saved in: `%APPDATA%/s3-migration-scheduler/logs/`
+- Logs are saved in: `%APPDATA%/S3 Migration Scheduler/S3MigrationScheduler/logs/`
 
 **Common issues:**
 - Missing Node.js (for source builds)
@@ -114,8 +114,8 @@ lsof -i :5000
 **Solution:**
 1. Close the application
 2. Navigate to data directory:
-   - Windows: `%APPDATA%/s3-migration-scheduler/data/`
-   - Linux: `~/.local/share/s3-migration-scheduler/data/`
+   - Windows: `%APPDATA%/S3 Migration Scheduler/S3MigrationScheduler/data/`
+   - Linux: `~/.config/S3 Migration Scheduler/S3MigrationScheduler/data/`
 3. Backup then delete `migrations.db`
 4. Restart application (will create new database)
 
@@ -197,7 +197,7 @@ nc -zv localhost 5000
 ```
 
 **Check application logs:**
-- Look in `%APPDATA%/s3-migration-scheduler/logs/`
+- Look in `%APPDATA%/S3 Migration Scheduler/S3MigrationScheduler/logs/`
 - Or enable console output by running from terminal
 
 ### 3. **Support Channels**

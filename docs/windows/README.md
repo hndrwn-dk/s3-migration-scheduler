@@ -126,7 +126,7 @@ C:\Program Files\S3 Migration Scheduler\
 
 ### User Data (All Installation Types)
 ```
-%APPDATA%\S3MigrationScheduler\
+%APPDATA%\S3 Migration Scheduler\S3MigrationScheduler\
 ├── data\
 │   └── migrations.db           # SQLite database
 ├── logs\
@@ -194,10 +194,10 @@ taskkill /PID <process_id> /F
 ### Database Issues
 ```powershell
 # Check database file location
-dir "%APPDATA%\S3MigrationScheduler\data\migrations.db"
+dir "%APPDATA%\S3 Migration Scheduler\S3MigrationScheduler\data\migrations.db"
 
 # Reset database (backup first!)
-ren "%APPDATA%\S3MigrationScheduler\data\migrations.db" "migrations.db.backup"
+ren "%APPDATA%\S3 Migration Scheduler\S3MigrationScheduler\data\migrations.db" "migrations.db.backup"
 ```
 
 ## 🔄 Updates
@@ -205,7 +205,7 @@ ren "%APPDATA%\S3MigrationScheduler\data\migrations.db" "migrations.db.backup"
 ### ZIP/Portable Updates
 1. **Download** new version from [GitHub Releases](https://github.com/hndrwn-dk/s3-migration-scheduler/releases)
 2. **Close** current application completely
-3. **Backup** configuration: `%APPDATA%\S3MigrationScheduler\`
+3. **Backup** configuration: `%APPDATA%\S3 Migration Scheduler\S3MigrationScheduler\`
 4. **Replace** application folder with new version
 5. **User data** preserved automatically in `%APPDATA%`
 
@@ -303,10 +303,10 @@ netsh advfirewall firewall add rule name="S3 Migration Scheduler" dir=in action=
 ### Log Files
 ```powershell
 # Application logs
-notepad "%APPDATA%\S3MigrationScheduler\logs\app.log"
+notepad "%APPDATA%\S3 Migration Scheduler\S3MigrationScheduler\logs\app.log"
 
 # Migration-specific logs
-dir "%APPDATA%\S3MigrationScheduler\logs\migration-*.log"
+dir "%APPDATA%\S3 Migration Scheduler\S3MigrationScheduler\logs\migration-*.log"
 
 # Windows Event Viewer (for system-level issues)
 eventvwr.msc

@@ -7,7 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.3.0]
+
 ### Changed
+- `DB_PATH` and `LOG_PATH` choose where the server stores its database and logs. They were ignored before
+- The Docker image stores the database in `/app/data` and logs in `/app/logs`, and `docker-compose.yml` uses named volumes for them. See `docs/docker/README.md` to bring over the history of an earlier container
+- The desktop app stores its database and logs in the user's data folder. An existing history is copied there when you update
+- The Docker image includes the last open source MinIO client release, from GitHub and checked against its checksum
 - The server listens on `127.0.0.1` by default. Set `HOST` to listen elsewhere; the Docker image sets `0.0.0.0` inside the container
 - `docker-compose.yml` and the documented `docker run` commands publish port 5000 on this machine only
 - API and WebSocket requests are accepted from the app itself and from the addresses in `FRONTEND_URL`, which can now hold a comma separated list
@@ -23,6 +29,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Building from source needs Node.js 22.12 or later
 
 ### Fixed
+- Updating the desktop app or replacing the Docker container no longer removes the migration history
+- The Docker image builds again. The MinIO client is no longer available from its earlier address
+- S3 connections can be saved in the Docker container. The user it runs as had no home folder before
 - A migration is marked `failed`, with the MinIO client's message, when its buckets cannot be listed or compared after the copy. It was marked `verified` before
 - Buckets with more than a few thousand objects are counted in full during reconciliation
 - Every difference the MinIO client reports is counted, including folder markers (keys that end in `/`) and names that start with `unknown`. A migration with only such differences was marked `verified` before
