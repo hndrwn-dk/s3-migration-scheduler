@@ -61,7 +61,9 @@
       "!**/{appveyor.yml,.travis.yml,circle.yml}",
       "!**/{npm-debug.log,yarn.lock,.yarn-integrity,.yarn-metadata.json}",
       "!**/.env",
-      "!**/.env.*"
+      "!**/.env.*",
+      "!**/.omc/**",
+      "!**/.claude/**"
     ],
     "extraResources": [
       {
@@ -89,6 +91,8 @@
           "!**/*.spec.js",
           "!**/coverage/**",
           "!**/.nyc_output/**",
+          "!**/.omc/**",
+          "!**/.claude/**",
           "!data/**",
           "!logs/**",
           "!**/.env",

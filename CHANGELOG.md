@@ -7,12 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- A lightweight Windows app built with Tauri, as a preview next to the Electron app. It includes Node.js, uses the same migration history, and asks before it closes during a migration. See `tauri-app/README.md`
+
 ### Changed
 - The client is built with Vite and tested with Vitest. `npm start`, `npm run build` and `npm test` still work, the output folder is still `client/build`, and `REACT_APP_API_URL` and `REACT_APP_WS_URL` keep their names. See `client/README.md`
 - The page title and web app name are "S3 Migration Scheduler"
 - Desktop packaging tools updated
 
-## [1.3.0]
+### Fixed
+- Docker and desktop builds leave out the local state of developer tools
+- Starting the app a second time no longer marks the running migrations of the first one as failed
+
+## [1.3.0] - 2026-12-25
 
 ### Changed
 - `DB_PATH` and `LOG_PATH` choose where the server stores its database and logs. They were ignored before

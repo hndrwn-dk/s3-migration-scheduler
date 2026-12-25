@@ -1,0 +1,14 @@
+{
+  "name": "s3-migration-scheduler-tauri",
+  "version": "1.3.0",
+  "private": true,
+  "description": "Lightweight Windows desktop app for the S3 Migration Scheduler (preview)",
+  "license": "MIT",
+  "scripts": {
+    "prepare-app": "node scripts/prepare.mjs",
+    "build:win": "npm run prepare-app && tauri build --bundles nsis -- --locked"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "2.13.1"
+  }
+}

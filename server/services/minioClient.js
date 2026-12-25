@@ -194,6 +194,27 @@ class MinioClientService {
     ensureWritableDir(this.logDir, 'LOG_PATH');
   }
 
+  /**
+   * Mark migrations that an earlier server left unfinished as failed. Only for
+   * a server that has its port: before that, another one may be running them.
+   */
+  failUnfinishedMigrations() {
+    for (const migration of this.activeMigrations.values()) {
+      if (['running', 'starting', 'reconciling'].includes(migration.status)) {
+        migration.status = 'failed';
+        migration.progress = 0;
+        migration.endTime = migration.endTime || new Date().toISOString();
+        migration.errors = [...(migration.errors || []), 'Migration was interrupted by server restart'];
+        database.updateMigration(migration.id, {
+          status: migration.status,
+          endTime: migration.endTime,
+          errors: migration.errors
+        });
+      }
+    }
+    database.fixStuckMigrations();
+  }
+
   initializeMigrations() {
     try {
       // Import existing JSON migrations to database on first run
@@ -216,36 +237,9 @@ class MinioClientService {
       console.log(`🔄 loadMigrations: retrieved ${migrations.length} migrations from database`);
       this.activeMigrations.clear();
       
-      // Clean up stale running migrations (older than 10 minutes)
-      const tenMinutesAgo = new Date(Date.now() - 10 * 60 * 1000);
-      let cleanedCount = 0;
-      
-      migrations.forEach(migration => {
-        // Mark old running migrations as failed if they're stuck
-        if ((migration.status === 'running' || migration.status === 'starting' || migration.status === 'reconciling') &&
-            new Date(migration.startTime) < tenMinutesAgo) {
-          migration.status = 'failed';
-          migration.progress = 0;
-          migration.endTime = migration.endTime || new Date().toISOString();
-          migration.errors = migration.errors || [];
-          migration.errors.push('Migration was terminated due to server restart or timeout');
-          
-          // Update in database
-          database.updateMigration(migration.id, {
-            status: migration.status,
-            endTime: migration.endTime,
-            errors: migration.errors
-          });
-          
-          cleanedCount++;
-        }
-        this.activeMigrations.set(migration.id, migration);
-      });
-      
+      migrations.forEach((migration) => this.activeMigrations.set(migration.id, migration));
+
       console.log(`Loaded ${migrations.length} migrations from database, added ${this.activeMigrations.size} to activeMigrations`);
-      if (cleanedCount > 0) {
-        console.log(`Cleaned up ${cleanedCount} stale running migrations`);
-      }
       
     } catch (error) {
       console.error('Failed to load migrations from database:', error);
