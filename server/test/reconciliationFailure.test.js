@@ -29,13 +29,13 @@ require.cache[databaseFile] = {
   filename: databaseFile,
   loaded: true,
   exports: {
+    dbPath: path.join(tmpDir, 'migrations.db'),
     importFromJSON: () => 0,
     cleanupInvalidMigrations() {},
     getAllMigrations: () => [],
     getMigration: () => null,
     insertMigration() {},
-    updateMigration() {},
-    run() {}
+    updateMigration() {}
   }
 };
 
@@ -253,7 +253,7 @@ test('updating sizes again continues with the differences that have none', async
 
 test('a failed listing during large-scale reconciliation is never verified', async () => {
   const migration = await reconcile({
-    summarize: { stdout: 'Total: 200000 objects, 1 GiB\n' },
+    summarize: { stdout: '\nTotal Size: 1 GiB\nTotal Objects: 200000\n' },
     [`ls ${DESTINATION}`]: { code: 1, stdout: ACCESS_DENIED }
   });
   assertFailed(migration, /destination inventory failed: Unable to list folder\. Access Denied\./);

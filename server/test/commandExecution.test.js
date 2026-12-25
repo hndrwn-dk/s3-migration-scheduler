@@ -184,7 +184,8 @@ test('bucket comparison and statistics pass paths as single arguments', async ()
   ]);
 });
 
-test('sampling and streaming inventory run mc without a shell', async () => {
+test('sampling and streaming inventory run mc without a shell', async (t) => {
+  t.mock.method(streamingReconciliation, 'processBucketChunk', () => {});
   const source = 'source-aws/bucket/$(echo x)';
   await minioClient.performSamplingEstimation(source, 10);
   await streamingReconciliation.streamBucketInventory(

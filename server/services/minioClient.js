@@ -22,6 +22,9 @@ const {
 // thousand objects.
 const LISTING_MAX_BUFFER = 256 * 1024 * 1024;
 
+// Buckets with more objects than this use the large-scale reconciliation.
+const LARGE_SCALE_THRESHOLD = 100000;
+
 // Each size lookup starts mc, so only a few run at once across all migrations.
 // Differences past the limit are still reported, without looked-up sizes.
 const MAX_PARALLEL_SIZE_LOOKUPS = 8;
@@ -906,7 +909,7 @@ class MinioClientService {
     try {
       // Estimate migration size to determine reconciliation strategy
       const estimatedSize = await this.estimateMigrationSize(migration.config.source);
-      const isLargeScale = estimatedSize.estimatedObjects > 100000; // 100K+ objects = large scale
+      const isLargeScale = estimatedSize.estimatedObjects > LARGE_SCALE_THRESHOLD;
 
       console.log(`🔍 Migration size estimate: ${estimatedSize.estimatedObjects} objects, ${this.formatBytes(estimatedSize.estimatedSize)}`);
       console.log(`📊 Using ${isLargeScale ? 'LARGE-SCALE' : 'TRADITIONAL'} reconciliation strategy`);
@@ -918,44 +921,45 @@ class MinioClientService {
         console.log(`🚀 Starting large-scale streaming reconciliation for ${estimatedSize.estimatedObjects} objects`);
         
         // Setup progress monitoring
-        streamingReconciliation.on('reconciliation:progress', (progressData) => {
+        const onProgress = (progressData) => {
           if (progressData.migrationId === migration.id) {
-            migration.reconciliation.progress = progressData;
+            // Add to the running totals, which the service still needs.
+            Object.assign(migration.reconciliation.progress, progressData);
             this.broadcastMigrationUpdate(migration);
           }
-        });
-
-        streamingReconciliation.on('reconciliation:complete', (completedMigration) => {
-          if (completedMigration.id === migration.id) {
-            console.log(`✅ Large-scale reconciliation completed for migration ${migration.id}`);
-          }
-        });
+        };
+        streamingReconciliation.on('reconciliation:progress', onProgress);
 
         // Start streaming reconciliation
-        reconciliationResult = await streamingReconciliation.startLargeScaleReconciliation(migration, {
-          chunkSize: Math.min(10000, Math.max(1000, Math.floor(estimatedSize.estimatedObjects / 100))),
-          maxConcurrentChunks: 4,
-          enableCheckpoints: true,
-          skipContentVerification: estimatedSize.estimatedObjects > 1000000 // Skip for 1M+ objects
-        });
+        try {
+          reconciliationResult = await streamingReconciliation.startLargeScaleReconciliation(migration, {
+            chunkSize: Math.min(10000, Math.max(1000, Math.floor(estimatedSize.estimatedObjects / 100))),
+            maxConcurrentChunks: 4,
+            enableCheckpoints: true,
+            skipContentVerification: estimatedSize.estimatedObjects > 1000000 // Skip for 1M+ objects
+          });
+        } finally {
+          streamingReconciliation.off('reconciliation:progress', onProgress);
+        }
 
         // Convert streaming results to legacy format for compatibility
         if (reconciliationResult && reconciliationResult.report) {
-          const report = reconciliationResult.report;
+          const { report, stats, sourceStats, destStats } = reconciliationResult;
           reconciliationResult = {
             differences: migration.reconciliation.differences || [],
-            sourceStats: {
-              objectCount: reconciliationResult.progress.totalSourceObjects,
-              totalSize: estimatedSize.estimatedSize
-            },
-            destStats: {
-              objectCount: reconciliationResult.progress.totalDestinationObjects,
-              totalSize: estimatedSize.estimatedSize
-            },
+            sourceStats,
+            destStats,
             summary: {
-              objectCountMatch: report.summary.perfectMatches === report.summary.totalObjectsCompared,
-              totalSizeMatch: report.breakdown.sizeMismatches === 0,
+              objectCountMatch: sourceStats.objectCount === destStats.objectCount,
+              totalSizeMatch: sourceStats.totalSize === destStats.totalSize,
               differencesFound: report.summary.totalDifferences > 0
+            },
+            // Exact numbers: the list of differences can be shortened.
+            counts: {
+              total: report.summary.totalDifferences,
+              missing: stats.missingInDestination,
+              extra: stats.missingInSource,
+              size: stats.sizeMismatches
             }
           };
         }
@@ -996,9 +1000,14 @@ class MinioClientService {
       migration.reconciliation.extraFiles = [];
       migration.reconciliation.sizeDifferences = [];
       
+      // compareDirectories uses "unknown" paths for output it could not read. The
+      // large-scale listing has real object names only, and any name is allowed.
+      const isPlaceholder = (diff) => !isLargeScale &&
+        (diff.path === 'unknown' || diff.path.startsWith('unknown-'));
+
       reconciliationResult.differences.forEach(diff => {
         // Skip invalid differences with unknown paths
-        if (diff.path && diff.path.startsWith('unknown-')) {
+        if (diff.path && isPlaceholder(diff)) {
           return;
         }
         
@@ -1030,16 +1039,21 @@ class MinioClientService {
       // Count meaningful differences (exclude unknown/invalid ones)
       const meaningfulDifferences = reconciliationResult.differences.filter(diff => 
         diff.path && 
-        !diff.path.startsWith('unknown-') && 
-        diff.path !== 'unknown' &&
+        !isPlaceholder(diff) &&
         (diff.status === 'missing' || diff.status === 'extra' || 
          diff.status === 'newer' || diff.status === 'older' || 
          diff.status === 'size-differs' || diff.status === 'differs' ||
          (diff.status === 'success' && diff.sourceSize !== diff.targetSize))
       );
       
-      const totalMeaningfulDifferences = meaningfulDifferences.length;
-      console.log(`Total differences found: ${reconciliationResult.differences.length}, meaningful: ${totalMeaningfulDifferences}`);
+      const counts = reconciliationResult.counts || {
+        total: reconciliationResult.differences.length,
+        missing: migration.reconciliation.missingFiles.length,
+        extra: migration.reconciliation.extraFiles.length,
+        size: migration.reconciliation.sizeDifferences.length
+      };
+      const totalMeaningfulDifferences = reconciliationResult.counts ? counts.total : meaningfulDifferences.length;
+      console.log(`Total differences found: ${counts.total}, meaningful: ${totalMeaningfulDifferences}`);
       
       migration.status = totalMeaningfulDifferences === 0 ? 'verified' : 'completed_with_differences';
       
@@ -1056,8 +1070,8 @@ class MinioClientService {
         console.log(`Updated transferred stats from reconciliation: ${migration.stats.transferredObjects} objects, ${migration.stats.transferredSize} bytes`);
       }
       
-      console.log(`Reconciliation completed: ${reconciliationResult.differences.length} differences found, ${totalMeaningfulDifferences} meaningful`);
-      console.log(`Missing: ${migration.reconciliation.missingFiles.length}, Extra: ${migration.reconciliation.extraFiles.length}, Size: ${migration.reconciliation.sizeDifferences.length}`);
+      console.log(`Reconciliation completed: ${counts.total} differences found, ${totalMeaningfulDifferences} meaningful`);
+      console.log(`Missing: ${counts.missing}, Extra: ${counts.extra}, Size: ${counts.size}`);
       
       // Log reconciliation completion
       if (migration.logFile) {
@@ -1070,14 +1084,18 @@ class MinioClientService {
           logStream.write(`Migration ID: ${migration.id}\n`);
           logStream.write(`Completed at: ${timestamp}\n`);
           logStream.write(`Status: ${migration.status}\n`);
-          logStream.write(`Total differences found: ${reconciliationResult.differences.length}, meaningful: ${totalMeaningfulDifferences}\n\n`);
+          logStream.write(`Total differences found: ${counts.total}, meaningful: ${totalMeaningfulDifferences}\n\n`);
           
           if (totalMeaningfulDifferences > 0) {
             logStream.write(`DIFFERENCE BREAKDOWN:\n`);
-            logStream.write(`  - Missing files (in destination): ${migration.reconciliation.missingFiles.length}\n`);
-            logStream.write(`  - Extra files (only in destination): ${migration.reconciliation.extraFiles.length}\n`);
-            logStream.write(`  - Size differences: ${migration.reconciliation.sizeDifferences.length}\n\n`);
+            logStream.write(`  - Missing files (in destination): ${counts.missing}\n`);
+            logStream.write(`  - Extra files (only in destination): ${counts.extra}\n`);
+            logStream.write(`  - Size differences: ${counts.size}\n\n`);
             
+            if (migration.reconciliation.differencesTruncated) {
+              logStream.write(`Only the first ${streamingReconciliation.MAX_LISTED_PER_KIND} of each kind are listed below.\n\n`);
+            }
+
             // Log detailed differences with full path information
             if (migration.reconciliation.missingFiles.length > 0) {
               logStream.write(`MISSING FILES (present in source but not in destination):\n`);
@@ -2143,7 +2161,7 @@ class MinioClientService {
    * @param {number} maxSampleObjects - Maximum objects to sample for estimation
    * @returns {Object} Estimation results with object count, size, and method used
    */
-  async estimateMigrationSize(bucketPath, maxSampleObjects = 10000) {
+  async estimateMigrationSize(bucketPath, maxSampleObjects = LARGE_SCALE_THRESHOLD + 1) {
     console.log(`🔍 Estimating migration size for: ${bucketPath}`);
     
     // Initialize cache if not exists
@@ -2205,34 +2223,31 @@ class MinioClientService {
         }
         
         try {
-          // Parse summarize output
+          // The output ends with "Total Size: 500.5 GiB" and "Total Objects: 2500000".
+          // Look at the end only: object names above it can contain any text.
           const lines = stdout.trim().split('\n');
-          const summaryLine = lines.find(line => line.includes('Total:'));
-          
-          if (summaryLine) {
-            // Example: "Total: 2500000 objects, 500.5 GiB"
-            const objectMatch = summaryLine.match(/(\d+)\s+objects?/i);
-            const sizeMatch = summaryLine.match(/(\d+(?:\.\d+)?)\s*([KMGT]?iB?)/i);
-            
-            if (objectMatch) {
-              const objectCount = parseInt(objectMatch[1]);
-              const sizeBytes = sizeMatch ? this.parseSizeWithUnit(sizeMatch[1], sizeMatch[2]) : 0;
+          const summary = lines.slice(-2).join('\n');
+          const objectMatch = summary.match(/^Total Objects:\s*(\d+)\s*$/m);
+          const sizeMatch = summary.match(/^Total Size:\s*(\d+(?:\.\d+)?)\s*([KMGT]?i?B)\s*$/m);
+
+          if (objectMatch) {
+            const objectCount = parseInt(objectMatch[1]);
+            const sizeBytes = sizeMatch ? this.parseSizeWithUnit(sizeMatch[1], sizeMatch[2]) : 0;
               
-              console.log(`✅ Quick stats success: ${objectCount} objects, ${this.formatBytes(sizeBytes)}`);
+            console.log(`✅ Quick stats success: ${objectCount} objects, ${this.formatBytes(sizeBytes)}`);
               
-              resolve({
-                estimatedObjects: objectCount,
-                estimatedSize: sizeBytes,
-                method: 'quick-summarize',
-                reliable: true,
-                duration: '1-3 seconds'
-              });
-              return;
-            }
+            resolve({
+              estimatedObjects: objectCount,
+              estimatedSize: sizeBytes,
+              method: 'quick-summarize',
+              reliable: true,
+              duration: '1-3 seconds'
+            });
+            return;
           }
           
           // Fallback to line counting if summarize format is unexpected
-          const lineCount = lines.filter(line => line.trim() && !line.includes('Total:')).length;
+          const lineCount = lines.filter(line => line.trim()).length;
           console.log(`📊 Quick stats fallback: ${lineCount} lines counted`);
           
           resolve({
@@ -2306,7 +2321,7 @@ class MinioClientService {
                 totalSize += objectInfo.size || 0;
                 
                 // Early detection of large-scale migration
-                if (objectCount > 100000) {
+                if (objectCount > LARGE_SCALE_THRESHOLD) {
                   estimationComplete = true;
                   clearTimeout(timeout);
                   process.kill();
