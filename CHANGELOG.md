@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- The client is built with Vite and tested with Vitest. `npm start`, `npm run build` and `npm test` still work, the output folder is still `client/build`, and `REACT_APP_API_URL` and `REACT_APP_WS_URL` keep their names. See `client/README.md`
+- The page title and web app name are "S3 Migration Scheduler"
+- Desktop packaging tools updated
+
 ## [1.3.0]
 
 ### Changed
