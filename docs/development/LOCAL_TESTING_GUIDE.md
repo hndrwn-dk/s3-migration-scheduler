@@ -3,7 +3,7 @@
 ## 🚀 **Quick Start Testing**
 
 ### **Prerequisites**
-- Node.js 18+ installed
+- Node.js 22.12+ installed
 - MinIO Client (`mc`) installed and configured
 - Git repository cloned locally
 

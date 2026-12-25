@@ -14,7 +14,7 @@ The project uses `electron-builder` to create multiple Linux package formats:
 
 ### System Requirements
 - **Linux environment** (WSL, native Linux, or Docker)
-- **Node.js 18+** with npm
+- **Node.js 22.12+** with npm
 - **Git** for source code
 - **Build tools** for native module compilation
 
@@ -39,8 +39,8 @@ apk add --no-cache \
 
 ### Ubuntu/Debian
 ```bash
-# Install Node.js 18+
-curl -fsSL https://deb.nodesource.com/setup_18.x | sudo -E bash -
+# Install Node.js 22.12+
+curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash -
 sudo apt-get install -y nodejs
 
 # Install build dependencies
@@ -301,7 +301,7 @@ jobs:
 ## 📋 Checklist
 
 Before building:
-- [ ] Node.js 18+ installed
+- [ ] Node.js 22.12+ installed
 - [ ] All build dependencies installed
 - [ ] Git repository cloned
 - [ ] Frontend built (`client/build/` exists)

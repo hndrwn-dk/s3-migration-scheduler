@@ -8,7 +8,7 @@ A comprehensive, enterprise-grade fullstack application for S3 bucket migrations
 ![Database](https://img.shields.io/badge/Database-SQLite-blue)
 ![Scheduling](https://img.shields.io/badge/Scheduling-node--cron-purple)
 ![Docker](https://img.shields.io/badge/Docker-Hub%20Ready-blue)
-![Node.js](https://img.shields.io/badge/Node.js-18.x-green)
+![Node.js](https://img.shields.io/badge/Node.js-22.x-green)
 ![React](https://img.shields.io/badge/React-18.x-blue)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5.x-blue)
 ![Real-time](https://img.shields.io/badge/Real--time-WebSocket%2BSSE-orange)
@@ -164,7 +164,7 @@ npm run dev:stable
 ## 🛠 Development
 
 ### Prerequisites
-- **Node.js** 18+ 
+- **Node.js** 22.12+ 
 - **npm** 8+
 - **Git**
 - **Docker** (optional, for containerization)
