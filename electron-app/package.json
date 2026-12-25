@@ -32,6 +32,12 @@
     "electron": "^45.8.2",
     "electron-builder": "^26.18.0"
   },
+  "overrides": {
+    "minimatch@9": "^11.0.8",
+    "minimatch@10": "^11.0.8",
+    "semver@7": "^7.8.6",
+    "tar@7": "^8.2.1"
+  },
   "build": {
     "appId": "com.s3migration.scheduler",
     "productName": "S3 Migration Scheduler",
