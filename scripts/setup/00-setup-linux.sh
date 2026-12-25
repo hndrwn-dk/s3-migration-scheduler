@@ -45,7 +45,7 @@ print_step "Checking prerequisites..."
 # Check Node.js
 if ! command -v node >/dev/null 2>&1; then
     print_error "Node.js is not installed"
-    echo "Please install Node.js 18.x or later from: https://nodejs.org/"
+    echo "Please install Node.js 22.12 or later from: https://nodejs.org/"
     echo "Or using package manager:"
     echo "  Ubuntu/Debian: sudo apt install nodejs npm"
     echo "  CentOS/RHEL: sudo yum install nodejs npm"

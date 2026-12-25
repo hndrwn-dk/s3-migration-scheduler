@@ -13,7 +13,7 @@ The project uses `electron-builder` to create multiple Windows package formats:
 
 ### System Requirements
 - **Windows 10/11** (recommended for building)
-- **Node.js 18+** with npm
+- **Node.js 22.12+** with npm
 - **Visual Studio Build Tools** (for native module compilation)
 - **Git** for source code
 - **PowerShell** or Command Prompt
@@ -406,7 +406,7 @@ pause
 ## 📋 Build Checklist
 
 ### Before Building:
-- [ ] Node.js 18+ installed and working
+- [ ] Node.js 22.12+ installed and working
 - [ ] Visual Studio Build Tools installed with C++ workload
 - [ ] Git repository cloned
 - [ ] Frontend built (`client/build/` exists)

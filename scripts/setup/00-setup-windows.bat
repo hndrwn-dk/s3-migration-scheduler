@@ -23,7 +23,7 @@ REM Check Node.js
 node --version >nul 2>&1
 if %ERRORLEVEL% neq 0 (
     echo [ERROR] Node.js is not installed
-    echo Please install Node.js 18.x or later from: https://nodejs.org/
+    echo Please install Node.js 22.12 or later from: https://nodejs.org/
     echo Make sure to add Node.js to your PATH during installation
     pause
     exit /b 1

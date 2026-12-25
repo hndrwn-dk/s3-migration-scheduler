@@ -35,7 +35,7 @@ const RUNTIME_MODULES = [
   'node_modules/better-sqlite3/package.json',
   'node_modules/better-sqlite3/lib/database.js',
   'node_modules/better-sqlite3/build/Release/better_sqlite3.node',
-  'node_modules/sqlite3/lib/sqlite3-binding.js',
+  'node_modules/example/lib/sqlite3-binding.js',
   'node_modules/mime-db/db.json',
   'node_modules/example/data/table.json',
   'node_modules/example/logs/index.js'
@@ -76,7 +76,21 @@ function builderIncludes(patterns, file) {
 }
 
 const { build } = JSON.parse(fs.readFileSync(path.join(repoRoot, 'electron-app', 'package.json'), 'utf8'));
-const serverFilter = build.extraResources.find((resource) => resource.from === '../server').filter;
+
+// electron-builder skips the node_modules folder at the top of every source
+// folder, so the server modules need an entry of their own.
+function desktopIncludes(file) {
+  const source = `../server/${file}`;
+  return build.extraResources.some(({ from, to, filter }) => {
+    if (!source.startsWith(`${from}/`)) {
+      return false;
+    }
+    const relative = source.slice(from.length + 1);
+    return `${to}/${relative}` === `server/${file}`
+      && !relative.startsWith('node_modules/')
+      && builderIncludes(filter, relative);
+  });
+}
 
 test('the Docker build context leaves out local server files', () => {
   const included = LOCAL_FILES.filter((file) => dockerContextIncludes(`server/${file}`));
@@ -89,12 +103,12 @@ test('the Docker build context keeps the server source', () => {
 });
 
 test('the desktop package leaves out local server files', () => {
-  const included = LOCAL_FILES.filter((file) => builderIncludes(serverFilter, file));
+  const included = LOCAL_FILES.filter((file) => desktopIncludes(file));
   assert.deepStrictEqual(included, []);
 });
 
 test('the desktop package keeps the server source and its modules', () => {
-  const missing = [...RUNTIME_FILES, ...RUNTIME_MODULES].filter((file) => !builderIncludes(serverFilter, file));
+  const missing = [...RUNTIME_FILES, ...RUNTIME_MODULES].filter((file) => !desktopIncludes(file));
   assert.deepStrictEqual(missing, []);
 });
 

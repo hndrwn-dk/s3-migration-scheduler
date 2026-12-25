@@ -177,7 +177,7 @@ The port is published on this machine only. The app has no login, so put a rever
 
 ## 🛠️ Build from Source
 
-**Prerequisites:** Node.js 18+, Git
+**Prerequisites:** Node.js 22.12+, Git
 
 ```bash
 git clone https://github.com/hndrwn-dk/s3-migration-scheduler.git
