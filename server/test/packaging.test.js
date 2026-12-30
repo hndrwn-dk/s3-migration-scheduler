@@ -139,6 +139,14 @@ test('the desktop package keeps the history of earlier versions', () => {
   assert.strictEqual(builderIncludes(build.files, 'keepHistory.js'), true);
 });
 
+test('the Docker image serves the web page without extra settings', () => {
+  const lines = fs.readFileSync(path.join(repoRoot, 'Dockerfile'), 'utf8').split(/\r?\n/);
+  const production = lines.indexOf('ENV NODE_ENV=production');
+
+  // Set earlier, it would leave out the packages that build the client.
+  assert.ok(production > lines.indexOf('RUN cd client && npm run build'));
+});
+
 test('the Tauri package has the same version as the server and the Node.js version of the Docker image', () => {
   const read = (file) => fs.readFileSync(path.join(repoRoot, file), 'utf8');
   const { version } = JSON.parse(read('server/package.json'));

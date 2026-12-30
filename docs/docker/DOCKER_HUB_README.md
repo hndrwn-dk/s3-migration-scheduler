@@ -3,7 +3,7 @@
 **🎉 Production-Ready S3 Migration Tool** - An enterprise-grade fullstack application for S3 bucket migrations with persistent SQLite database, scheduled migration support, real-time monitoring, and detailed reconciliation tracking.
 
 ![S3 Bucket Migration UI](https://img.shields.io/badge/Status-Production%20Ready-brightgreen)
-![Version](https://img.shields.io/badge/Version-1.1.1-blue)
+![Version](https://img.shields.io/badge/Version-1.3.1-blue)
 ![Database](https://img.shields.io/badge/Database-SQLite-blue)
 ![Scheduling](https://img.shields.io/badge/Scheduling-node--cron-purple)
 ![Docker](https://img.shields.io/badge/Docker-Hub%20Ready-blue)
@@ -131,7 +131,7 @@ volumes:
 ### Environment Variables
 ```bash
 # Core Configuration
-NODE_ENV=production              # Required for frontend serving
+NODE_ENV=production              # Image default; required for frontend serving
 PORT=5000                       # Application port
 FRONTEND_URL=http://localhost:5000  # Address the app is opened at; comma separated for several
 HOST=0.0.0.0                    # Listen address (image default; 127.0.0.1 outside Docker)
@@ -173,7 +173,7 @@ docker cp s3-migration-scheduler:/app/server/logs ./old-logs
 docker run --rm --user root \
   -v ./old-data:/old/data -v ./old-logs:/old/logs \
   -v s3-migration-data:/app/data -v s3-migration-logs:/app/logs \
-  hndrwn/s3-migration-scheduler:1.3.0 \
+  hndrwn/s3-migration-scheduler:1.3.1 \
   sh -c "cp -a /old/data/. /app/data/ && cp -a /old/logs/. /app/logs/ && chown -R 999:999 /app/data /app/logs"
 ```
 Then remove the old container and start the new one with the same volumes. S3 aliases are not part of the volumes, so add them again.
