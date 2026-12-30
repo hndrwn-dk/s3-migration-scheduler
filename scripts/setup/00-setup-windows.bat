@@ -204,7 +204,7 @@ mc --version >nul 2>&1
 if %ERRORLEVEL% neq 0 (
     echo Don't forget to install MinIO client for migrations to work:
     echo    Download: https://github.com/minio/mc/releases/download/RELEASE.2025-08-13T08-35-41Z/mc.windows-amd64.RELEASE.2025-08-13T08-35-41Z.exe
-    echo    Or use: winget install MinIO.MinIOClient
+    echo    Save it as mc.exe in a folder that is in your PATH.
     echo.
 )
 

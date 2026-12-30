@@ -198,6 +198,9 @@ npm run client:build
 # Build Windows app
 cd electron-app && npm run build:win
 
+# Build the lightweight Windows app (preview, see tauri-app/README.md)
+cd tauri-app && npm install && npm run build:win
+
 # Build Linux app  
 cd electron-app && npm run build:linux
 

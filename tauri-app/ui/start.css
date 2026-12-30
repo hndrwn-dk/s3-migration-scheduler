@@ -1,0 +1,9 @@
+body {
+  margin: 0;
+  height: 100vh;
+  display: grid;
+  place-content: center;
+  font: 16px "Segoe UI", system-ui, sans-serif;
+  color: #374151;
+  background: #f9fafb;
+}

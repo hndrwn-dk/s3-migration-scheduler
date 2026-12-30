@@ -16,6 +16,9 @@ docs/images
 .DS_Store
 Thumbs.db
 electron-app
+tauri-app
+**/.omc
+**/.claude
 dist
 build
 server/node_modules

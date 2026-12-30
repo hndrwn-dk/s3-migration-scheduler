@@ -2,21 +2,22 @@
 
 - **Project type:** web-backend | web-frontend | desktop
 - **Repo visibility:** public  (scans re-check with `gh`; this is the fallback)
-- **One-line purpose:** Schedule, run and reconcile S3 bucket migrations by driving the MinIO client (`mc`) from a web UI or Electron desktop app.
+- **One-line purpose:** Schedule, run and reconcile S3 bucket migrations by driving the MinIO client (`mc`) from a web UI, an Electron desktop app or a Tauri desktop app (Windows preview).
 - **Trust boundaries / attackers:**
   - Browser to local Express API, including other sites open in the same browser.
   - Other machines on the network when the server is configured to listen beyond this machine.
   - S3 endpoints and the object names, sizes and errors they return.
   - The configured OpenAI-compatible AI provider and its responses.
 - **Extra attack surfaces to prioritise:**
-  - Child processes: `mc` arguments, and the Electron main process starting the server.
+  - Child processes: `mc` arguments, and the Electron main process or Tauri app starting the server.
   - WebSocket and server-sent event streams.
   - Report download and per-migration SQL tables.
   - Electron window, preload bridge and external links.
-  - Binary downloads in the `Dockerfile` and setup scripts.
+  - Tauri window: no capabilities are granted to the page; navigation and external links in `tauri-app/src-tauri/src/main.rs`.
+  - Binary downloads in the `Dockerfile`, setup scripts and `tauri-app/scripts/prepare.mjs`.
 - **Sensitive data handled:** S3 access and secret keys, AI provider API key, bucket and object names, migration logs
 - **Private dependencies not in this repo:** none
-- **Exclude paths:** client/build/, electron-app/dist/, node_modules/
+- **Exclude paths:** client/build/, electron-app/dist/, tauri-app/stage/, tauri-app/downloads/, tauri-app/src-tauri/target/, node_modules/
 - **Test command:** `cd server && npm test`
 - **Recent commits window:** 7 days
 - **Memory repo:** use the owner's default (not named here because this repo is public)
