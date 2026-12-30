@@ -364,6 +364,17 @@ router.post('/fix-stuck', async (req, res) => {
   }
 });
 
+// Get system status and migration statistics
+router.get('/status', async (req, res) => {
+  try {
+    const stats = minioClient.getMigrationStats();
+    res.json({ success: true, data: stats });
+  } catch (error) {
+    console.error('Error getting migration status:', error);
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
 // Get migration status
 router.get('/:id', async (req, res) => {
   try {
@@ -520,17 +531,6 @@ router.post('/refresh', async (req, res) => {
     });
   } catch (error) {
     console.error('Error refreshing migrations:', error);
-    res.status(500).json({ success: false, error: error.message });
-  }
-});
-
-// Get system status and migration statistics
-router.get('/status', async (req, res) => {
-  try {
-    const stats = minioClient.getMigrationStats();
-    res.json({ success: true, data: stats });
-  } catch (error) {
-    console.error('Error getting migration status:', error);
     res.status(500).json({ success: false, error: error.message });
   }
 });
