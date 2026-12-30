@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.3.1] - 2026-12-30
+
 ### Added
 - A lightweight Windows app built with Tauri, as a preview next to the Electron app. It includes Node.js, uses the same migration history, and asks before it closes during a migration. See `tauri-app/README.md`
 

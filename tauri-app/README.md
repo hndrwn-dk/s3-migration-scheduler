@@ -8,7 +8,7 @@ The Electron app stays the main desktop app until this one works on Windows, mac
 
 - It installs as "S3 Migration Scheduler Preview", without administrator rights, and does not replace the Electron app.
 - Both use the same history in `%APPDATA%\S3 Migration Scheduler\S3MigrationScheduler` and the same S3 connections. Only one of them can run at a time.
-- The history of an Electron app older than 1.3.0 is still in its program folder. Update that app to 1.3.0 first; its installer moves the history.
+- The history of an Electron app older than 1.3.0 is still in its program folder. Update that app to 1.3.0 or later first; its installer moves the history.
 - Closing the app stops the server and any running migration. The app asks first when a migration is running. Scheduled migrations only run while the app is open.
 
 If the app does not start, the reason is in `server.log` in the folder above. Set `S3_SCHEDULER_DATA_DIR` to use another folder.
