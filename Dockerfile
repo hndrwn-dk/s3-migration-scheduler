@@ -61,6 +61,9 @@ HEALTHCHECK --interval=30s --timeout=10s --start-period=40s --retries=3 \
 
 USER nodejs
 
+# The server serves the web page only in production mode.
+ENV NODE_ENV=production
+
 # Listen on all container interfaces. Published ports decide who can connect.
 ENV HOST=0.0.0.0
 

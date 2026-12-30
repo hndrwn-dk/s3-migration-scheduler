@@ -35,6 +35,7 @@ If you find this project helpful, you can support me here:
 
 ## 🎯 **What's New in v1.3.1**
 
+- The Docker image serves the web page without extra settings.
 - The dashboard totals come from the server again.
 - Starting the app a second time no longer marks the running migrations of the first one as failed.
 - The client is built with Vite, and the packaging tools are updated.

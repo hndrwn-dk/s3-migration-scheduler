@@ -131,7 +131,7 @@ volumes:
 ### Environment Variables
 ```bash
 # Core Configuration
-NODE_ENV=production              # Required for frontend serving
+NODE_ENV=production              # Image default; required for frontend serving
 PORT=5000                       # Application port
 FRONTEND_URL=http://localhost:5000  # Address the app is opened at; comma separated for several
 HOST=0.0.0.0                    # Listen address (image default; 127.0.0.1 outside Docker)

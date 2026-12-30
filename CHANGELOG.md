@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Desktop packaging tools updated
 
 ### Fixed
+- The Docker image serves the web page without `-e NODE_ENV=production`. The short `docker run` command in the README showed "Route not found" before
 - Docker and desktop builds leave out the local state of developer tools
 - Starting the app a second time no longer marks the running migrations of the first one as failed
 - The dashboard totals come from the server again. `GET /api/migration/status` answered with 404 before
