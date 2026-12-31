@@ -14,7 +14,11 @@ const { createAiRouter } = require('./routes/ai');
 const { initializeWebSocket } = require('./services/websocket');
 const { createRequestGuard, parseAllowedOrigins, resolveListenHost } = require('./services/requestGuard');
 
+// The request guard below checks the Origin of every API request; there are no login cookies.
+// nosemgrep: javascript.express.security.audit.express-check-csurf-middleware-usage.express-check-csurf-middleware-usage
 const app = express();
+// Listens on this machine only by default. A reverse proxy adds HTTPS for a network.
+// nosemgrep: problem-based-packs.insecure-transport.js-node.using-http-server.using-http-server
 const server = http.createServer(app);
 const allowedOrigins = parseAllowedOrigins(process.env.FRONTEND_URL);
 const requestGuard = createRequestGuard({ allowedOrigins });

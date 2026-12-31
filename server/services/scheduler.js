@@ -78,7 +78,7 @@ class MigrationScheduler {
       
       return false;
     } catch (error) {
-      console.error(`Error scheduling migration ${migrationId}:`, error);
+      console.error('Error scheduling migration %s:', migrationId, error);
       return false;
     }
   }
@@ -129,7 +129,7 @@ class MigrationScheduler {
       minioClient.startScheduledMigration(migration);
       
     } catch (error) {
-      console.error(`Error executing scheduled migration ${migrationId}:`, error);
+      console.error('Error executing scheduled migration %s:', migrationId, error);
       database.updateMigrationExecutionStatus(migrationId, 'failed');
     }
   }

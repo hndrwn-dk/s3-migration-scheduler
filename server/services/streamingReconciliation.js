@@ -89,7 +89,7 @@ class StreamingReconciliation extends EventEmitter {
       console.log(`✅ Large-scale reconciliation completed for migration ${migration.id}`);
       
     } catch (error) {
-      console.error(`❌ Large-scale reconciliation failed for migration ${migration.id}:`, error);
+      console.error('❌ Large-scale reconciliation failed for migration %s:', migration.id, error);
       migration.reconciliation.status = 'failed';
       migration.reconciliation.error = error.message;
       migration.reconciliation.endTime = new Date().toISOString();
@@ -112,6 +112,8 @@ class StreamingReconciliation extends EventEmitter {
       error.status = 400;
       throw error;
     }
+    // The id was checked above, so it cannot hold a path.
+    // nosemgrep: javascript.lang.security.audit.path-traversal.path-join-resolve-traversal.path-join-resolve-traversal
     return path.join(path.dirname(database.dbPath), `${prefix}_${migrationId}.${extension}`);
   }
 
@@ -156,7 +158,7 @@ class StreamingReconciliation extends EventEmitter {
       this.removeInventoryFile(db.name);
     } catch (error) {
       // The next run or a cleanup request removes the file.
-      console.warn(`⚠️ Could not remove ${db.name}:`, error.message);
+      console.warn('⚠️ Could not remove %s:', db.name, error.message);
     }
   }
 
@@ -278,7 +280,7 @@ class StreamingReconciliation extends EventEmitter {
       process.stderr.on('data', (data) => {
         const error = data.toString();
         stderrText = (stderrText + error).slice(-2000);
-        console.warn(`⚠️ ${bucketType} inventory warning:`, error);
+        console.warn('⚠️ %s inventory warning:', bucketType, error);
       });
 
       process.on('close', (code) => {
@@ -300,7 +302,7 @@ class StreamingReconciliation extends EventEmitter {
       process.on('error', (error) => {
         // After a stop request, 'close' follows once the process has ended.
         if (error.name === 'AbortError') return;
-        console.error(`❌ ${bucketType} inventory process error:`, error);
+        console.error('❌ %s inventory process error:', bucketType, error);
         reject(new Error(`${bucketType} inventory failed: ${error.message}`));
       });
     });

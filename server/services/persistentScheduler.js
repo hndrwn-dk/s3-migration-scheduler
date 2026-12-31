@@ -51,7 +51,7 @@ class PersistentScheduler {
           try {
             await this.executePendingMigration(migration);
           } catch (error) {
-            console.error(`Failed to execute pending migration ${migration.id}:`, error);
+            console.error('Failed to execute pending migration %s:', migration.id, error);
             // Update migration status to failed
             database.updateMigrationExecutionStatus(migration.id, 'failed');
           }
@@ -77,7 +77,7 @@ class PersistentScheduler {
       
       console.log(`Successfully started execution of scheduled migration: ${migration.id}`);
     } catch (error) {
-      console.error(`Failed to execute migration ${migration.id}:`, error);
+      console.error('Failed to execute migration %s:', migration.id, error);
       throw error;
     }
   }
@@ -106,7 +106,7 @@ class PersistentScheduler {
       
       return true;
     } catch (error) {
-      console.error(`Error scheduling migration ${migrationId}:`, error);
+      console.error('Error scheduling migration %s:', migrationId, error);
       return false;
     }
   }
@@ -119,7 +119,7 @@ class PersistentScheduler {
       database.updateMigrationExecutionStatus(migrationId, 'cancelled');
       return true;
     } catch (error) {
-      console.error(`Error cancelling migration ${migrationId}:`, error);
+      console.error('Error cancelling migration %s:', migrationId, error);
       return false;
     }
   }
@@ -143,7 +143,7 @@ class PersistentScheduler {
       
       return true;
     } catch (error) {
-      console.error(`Error rescheduling migration ${migrationId}:`, error);
+      console.error('Error rescheduling migration %s:', migrationId, error);
       return false;
     }
   }

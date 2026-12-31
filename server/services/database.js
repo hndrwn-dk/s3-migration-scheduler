@@ -194,7 +194,7 @@ class DatabaseService {
       
       return result;
     } catch (error) {
-      console.error(`Database insert error for migration ${migration.id}:`, error);
+      console.error('Database insert error for migration %s:', migration.id, error);
       throw error;
     }
   }
@@ -451,7 +451,7 @@ class DatabaseService {
               imported++;
             } catch (error) {
               // Skip duplicates or invalid entries
-              console.warn(`Skipping migration ${migration.id}:`, error.message);
+              console.warn('Skipping migration %s:', migration.id, error.message);
             }
           });
           console.log(`Imported ${imported} migrations from JSON file`);
