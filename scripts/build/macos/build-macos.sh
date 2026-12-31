@@ -6,7 +6,7 @@
 set -e
 
 # Configuration
-VERSION="1.3.1"
+VERSION="1.3.2"
 
 # Colors for output
 RED='\033[0;31m'

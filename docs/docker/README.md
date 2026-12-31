@@ -79,7 +79,7 @@ docker cp s3-migration-scheduler:/app/server/logs ./old-logs
 docker run --rm --user root \
   -v ./old-data:/old/data -v ./old-logs:/old/logs \
   -v s3-migration-scheduler_data:/app/data -v s3-migration-scheduler_logs:/app/logs \
-  hndrwn/s3-migration-scheduler:1.3.1 \
+  hndrwn/s3-migration-scheduler:1.3.2 \
   sh -c "cp -a /old/data/. /app/data/ && cp -a /old/logs/. /app/logs/ && chown -R 999:999 /app/data /app/logs"
 ```
 Then remove the old container and start the new one with the same volumes. S3 aliases are not part of the volumes, so add them again.
