@@ -92,6 +92,8 @@ impl Server {
     fn spawn(app_dir: &Path, data_dir: &Path) -> io::Result<Self> {
         let logs = data_dir.join("logs");
         fs::create_dir_all(&logs)?;
+        // The data folder of the user, with a fixed file name.
+        // nosemgrep: rust.actix.path-traversal.tainted-path.tainted-path
         let output = File::create(data_dir.join("server.log"))?;
 
         let mut limits = ExtendedLimitInfo::new();
@@ -99,6 +101,8 @@ impl Server {
         let job = Job::create_with_limit_info(&limits).map_err(io::Error::other)?;
 
         let server_dir = app_dir.join("server");
+        // Node.js from the folder of the app, started without a shell.
+        // nosemgrep: rust.actix.command-injection.rust-actix-command-injection.rust-actix-command-injection
         let mut child = Command::new(app_dir.join("node").join("node.exe"))
             .arg(server_dir.join("index.js"))
             .current_dir(&server_dir)

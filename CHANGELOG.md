@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Desktop packaging tools updated
+
 ### Fixed
 - Server log messages show ids and paths with unusual characters as they are, on one line
 

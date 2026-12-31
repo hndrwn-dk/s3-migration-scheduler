@@ -33,10 +33,10 @@
     "electron-builder": "^26.18.0"
   },
   "overrides": {
-    "minimatch@9": "^11.0.8",
-    "minimatch@10": "^11.0.8",
+    "minimatch@9": "^11.0.25",
+    "minimatch@10": "^11.0.25",
     "semver@7": "^7.8.6",
-    "tar@7": "^8.2.1"
+    "tar@7": "^8.2.2"
   },
   "build": {
     "appId": "com.s3migration.scheduler",
