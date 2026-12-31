@@ -13,15 +13,13 @@
   "scripts": {
     "start": "electron .",
     "dev": "electron . --dev",
-    "prebuild": "npm run install-server-deps",
     "build": "electron-builder",
-    "build:win": "npm run prebuild && electron-builder --win",
-    "build:linux": "npm run prebuild && electron-builder --linux",
-    "build:mac": "npm run prebuild && electron-builder --mac",
-    "build:all": "npm run prebuild && electron-builder --win --linux --mac",
+    "build:win": "electron-builder --win",
+    "build:linux": "electron-builder --linux",
+    "build:mac": "electron-builder --mac",
+    "build:all": "electron-builder --win --linux --mac",
     "dist": "npm run build",
     "pack": "electron-builder --dir",
-    "install-server-deps": "cd ../server && npm install --production",
     "postinstall": "electron-builder install-app-deps"
   },
   "dependencies": {
@@ -44,6 +42,7 @@
     "directories": {
       "output": "dist"
     },
+    "beforePack": "./scripts/beforePack.js",
     "npmRebuild": false,
     "nodeGypRebuild": false,
     "buildDependenciesFromSource": true,
@@ -63,9 +62,19 @@
       "!**/.env",
       "!**/.env.*",
       "!**/.omc/**",
-      "!**/.claude/**"
+      "!**/.claude/**",
+      "!stage/**",
+      "!downloads/**",
+      "!scripts/**"
     ],
     "extraResources": [
+      {
+        "from": "stage/${os}-${arch}/node",
+        "to": "node",
+        "filter": [
+          "**/*"
+        ]
+      },
       {
         "from": "../mc.exe",
         "to": "mc.exe",
@@ -103,7 +112,7 @@
         ]
       },
       {
-        "from": "../server/node_modules",
+        "from": "stage/${os}-${arch}/server/node_modules",
         "to": "server/node_modules",
         "filter": [
           "**/*",

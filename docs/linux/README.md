@@ -75,7 +75,7 @@ cd s3-migration-scheduler-desktop-1.3.2
 ## 🎯 System Requirements
 
 - **OS**: Linux x64 - most modern distributions
-- **Node.js**: version 22 (22.12 or newer), available as `node`. The app uses it to run its server, and other major versions do not work
+- **Node.js**: Not required. The app includes its own
 - **RAM**: 4GB minimum, 8GB for large migrations
 - **Disk**: 1GB free space + space for logs/database
 - **Network**: Internet connection for S3 access

@@ -14,7 +14,7 @@
   - Report download and per-migration SQL tables.
   - Electron window, preload bridge and external links.
   - Tauri window: no capabilities are granted to the page; navigation and external links in `tauri-app/src-tauri/src/main.rs`.
-  - Binary downloads in the `Dockerfile`, setup scripts and `tauri-app/scripts/prepare.mjs`.
+  - Binary downloads in the `Dockerfile`, setup scripts, `electron-app/scripts/beforePack.js` and `tauri-app/scripts/prepare.mjs`.
 - **Sensitive data handled:** S3 access and secret keys, AI provider API key, bucket and object names, migration logs
 - **Private dependencies not in this repo:** none
 - **Exclude paths:** client/build/, electron-app/dist/, tauri-app/stage/, tauri-app/downloads/, tauri-app/src-tauri/target/, node_modules/

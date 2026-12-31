@@ -36,6 +36,7 @@ If you find this project helpful, you can support me here:
 
 ## 🎯 **What's New in v1.3.2**
 
+- The desktop app includes Node.js, so you no longer have to install it.
 - The Linux package includes the same MinIO Client release as the Docker image.
 - Server log messages stay readable when an id or path has unusual characters.
 - The desktop packaging tools are updated.

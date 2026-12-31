@@ -69,6 +69,8 @@ temp/
 
 # Electron build artifacts (NEW)
 electron-app/dist/
+electron-app/stage/
+electron-app/downloads/
 **/dist/
 **/*-unpacked/
 **/*BACKUP*/

@@ -80,10 +80,12 @@ function builderIncludes(patterns, file) {
 
 const { build } = JSON.parse(fs.readFileSync(path.join(repoRoot, 'electron-app', 'package.json'), 'utf8'));
 
+// scripts/beforePack.js prepares this folder for each system.
+const STAGE = 'stage/${os}-${arch}';
+
 // electron-builder skips the node_modules folder at the top of every source
 // folder, so the server modules need an entry of their own.
-function desktopIncludes(file) {
-  const source = `../server/${file}`;
+function desktopIncludes(file, source = `../server/${file}`) {
   return build.extraResources.some(({ from, to, filter }) => {
     if (!source.startsWith(`${from}/`)) {
       return false;
@@ -116,12 +118,33 @@ test('the desktop package leaves out local server files', () => {
 });
 
 test('the desktop package keeps the server source and its modules', () => {
-  const missing = [...RUNTIME_FILES, ...RUNTIME_MODULES].filter((file) => !desktopIncludes(file));
+  const missing = [
+    ...RUNTIME_FILES.filter((file) => !desktopIncludes(file)),
+    ...RUNTIME_MODULES.filter((file) => !desktopIncludes(file, `${STAGE}/server/${file}`))
+  ];
   assert.deepStrictEqual(missing, []);
 });
 
-test('the desktop app files leave out environment and local tool files', () => {
-  const included = ['.env', '.env.local', '.omc/state/session.json'].filter((file) => builderIncludes(build.files, file));
+test('the desktop package leaves out the modules installed for the Node.js of this computer', () => {
+  assert.deepStrictEqual(RUNTIME_MODULES.filter((file) => desktopIncludes(file)), []);
+});
+
+test('the desktop app starts its server with the Node.js in the package', () => {
+  const read = (file) => fs.readFileSync(path.join(repoRoot, file), 'utf8');
+  const main = read('electron-app/main.js');
+
+  assert.deepStrictEqual(build.extraResources.find(({ to }) => to === 'node')?.from, `${STAGE}/node`);
+  assert.strictEqual(build.beforePack, './scripts/beforePack.js');
+  assert.match(main, /path\.join\(this\.resourcesPath, 'node',/);
+  assert.match(main, /spawn\(this\.nodePath, /);
+  assert.strictEqual(
+    read('electron-app/scripts/beforePack.js').match(/NODE_VERSION = '(.+)'/)[1],
+    read('Dockerfile').match(/^FROM node:([\d.]+)/m)[1]
+  );
+});
+
+test('the desktop app files leave out environment, build and local tool files', () => {
+  const included = ['.env', '.env.local', '.omc/state/session.json', 'stage/win-x64/node/node.exe', 'downloads/node.zip', 'scripts/beforePack.js'].filter((file) => builderIncludes(build.files, file));
   assert.deepStrictEqual(included, []);
   assert.strictEqual(builderIncludes(build.files, 'main.js'), true);
 });
