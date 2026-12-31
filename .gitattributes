@@ -17,6 +17,7 @@
 *.zip binary
 *.tar.gz binary
 *.exe binary
+/mc binary
 *.dmg binary
 *.AppImage binary
 *.deb binary
