@@ -9,8 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - Desktop packaging tools updated
+- The Linux package includes MinIO Client RELEASE.2025-08-13T08-35-41Z, the same as the Docker image
 
 ### Fixed
+- `mc` in the repository is marked as executable, so it starts on Linux
 - Server log messages show ids and paths with unusual characters as they are, on one line
 
 ## [1.3.1] - 2026-12-30

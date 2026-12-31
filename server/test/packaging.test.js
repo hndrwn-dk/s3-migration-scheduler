@@ -1,5 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert');
+const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const { Minimatch } = require('minimatch');
@@ -145,6 +146,13 @@ test('the Docker image serves the web page without extra settings', () => {
 
   // Set earlier, it would leave out the packages that build the client.
   assert.ok(production > lines.indexOf('RUN cd client && npm run build'));
+});
+
+test('the Linux package has the same mc as the Docker image', () => {
+  const published = fs.readFileSync(path.join(repoRoot, 'Dockerfile'), 'utf8').match(/amd64\) sum=(\w+)/)[1];
+  const mc = fs.readFileSync(path.join(repoRoot, 'mc'));
+
+  assert.strictEqual(crypto.createHash('sha256').update(mc).digest('hex'), published);
 });
 
 test('the Tauri package has the same version as the server and the Node.js version of the Docker image', () => {
