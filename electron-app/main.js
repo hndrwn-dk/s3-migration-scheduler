@@ -269,6 +269,8 @@ class S3MigrationApp {
         console.log(`Health check attempt ${attempt}/${maxRetries}...`);
         
         await new Promise((resolve, reject) => {
+          // Stays on this machine.
+          // nosemgrep: problem-based-packs.insecure-transport.js-node.using-http-server.using-http-server, problem-based-packs.insecure-transport.js-node.http-request.http-request
           const req = http.get(`http://127.0.0.1:${SERVER_PORT}/api/health`, (res) => {
             if (res.statusCode === 200) {
               console.log('✅ Server health check passed');

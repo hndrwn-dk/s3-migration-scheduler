@@ -9,7 +9,10 @@ const DB_NAME = 'migrations.db';
  * Returns true when a history was copied.
  */
 function keepHistory({ oldData, oldLogs, newData, newLogs }) {
+  // The desktop app passes its own folders.
+  // nosemgrep: javascript.lang.security.audit.path-traversal.path-join-resolve-traversal.path-join-resolve-traversal
   const oldDb = path.join(oldData, DB_NAME);
+  // nosemgrep: javascript.lang.security.audit.path-traversal.path-join-resolve-traversal.path-join-resolve-traversal
   const newDb = path.join(newData, DB_NAME);
   if (fs.existsSync(newDb) || !fs.existsSync(oldDb)) {
     return false;

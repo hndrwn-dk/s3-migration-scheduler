@@ -116,7 +116,7 @@ class CronScheduler {
       
       console.log(`Migration ${migration.id} scheduled successfully`);
     } catch (error) {
-              console.error(`Error scheduling migration ${migration.id}:`, error);
+              console.error('Error scheduling migration %s:', migration.id, error);
     }
   }
 
@@ -164,7 +164,7 @@ class CronScheduler {
       
       console.log(` Successfully started execution of scheduled migration: ${migrationId}`);
     } catch (error) {
-      console.error(` Failed to execute migration ${migrationId}:`, error);
+      console.error(' Failed to execute migration %s:', migrationId, error);
       database.updateMigrationExecutionStatus(migrationId, 'failed');
     }
   }
@@ -207,7 +207,7 @@ class CronScheduler {
       
       return false;
     } catch (error) {
-      console.error(` Error scheduling migration ${migrationId}:`, error);
+      console.error(' Error scheduling migration %s:', migrationId, error);
       return false;
     }
   }
@@ -228,7 +228,7 @@ class CronScheduler {
       database.updateMigrationExecutionStatus(migrationId, 'cancelled');
       return true;
     } catch (error) {
-      console.error(` Error cancelling migration ${migrationId}:`, error);
+      console.error(' Error cancelling migration %s:', migrationId, error);
       return false;
     }
   }
@@ -252,7 +252,7 @@ class CronScheduler {
       // Schedule with new time
       return this.scheduleMigration(migrationId, newScheduledTime);
     } catch (error) {
-      console.error(` Error rescheduling migration ${migrationId}:`, error);
+      console.error(' Error rescheduling migration %s:', migrationId, error);
       return false;
     }
   }

@@ -6,6 +6,8 @@ const DEFAULT_LOG_DIR = path.join(__dirname, '../logs');
 
 function fromSetting(value, fallback) {
   const setting = (value || '').trim();
+  // The value comes from the environment of the server, not from a request.
+  // nosemgrep: javascript.lang.security.audit.path-traversal.path-join-resolve-traversal.path-join-resolve-traversal
   return setting ? path.resolve(setting) : fallback;
 }
 
@@ -32,6 +34,8 @@ function findLogFile(recordedPath, logDir = resolveLogDir()) {
   if (fs.existsSync(recordedPath)) {
     return recordedPath;
   }
+  // The path comes from the database, and only its file name is used.
+  // nosemgrep: javascript.lang.security.audit.path-traversal.path-join-resolve-traversal.path-join-resolve-traversal
   const moved = path.join(logDir, path.win32.basename(recordedPath));
   return fs.existsSync(moved) ? moved : recordedPath;
 }

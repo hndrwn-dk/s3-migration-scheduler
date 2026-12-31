@@ -35,7 +35,7 @@ router.get('/stream', async (req, res) => {
       timestamp: new Date().toISOString()
     })}\n\n`);
   } catch (error) {
-    console.error(`SSE failed to load initial migration data for ${clientId}:`, error);
+    console.error('SSE failed to load initial migration data for %s:', clientId, error);
     res.write(`data: ${JSON.stringify({
       type: 'error',
       message: 'Failed to load initial migration data',
@@ -61,7 +61,7 @@ router.get('/stream', async (req, res) => {
         timestamp: new Date().toISOString()
       })}\n\n`);
     } catch (error) {
-      console.error(`Error sending SSE update to ${clientId}:`, error);
+      console.error('Error sending SSE update to %s:', clientId, error);
     }
   };
 
@@ -84,7 +84,7 @@ router.get('/stream', async (req, res) => {
   });
 
   req.on('error', (err) => {
-    console.error(`SSE client error for ${clientId}:`, err);
+    console.error('SSE client error for %s:', clientId, err);
     clearInterval(heartbeat);
     if (global.sseClients) {
       global.sseClients.delete(clientId);
@@ -231,7 +231,7 @@ router.delete('/scheduled/:id', async (req, res) => {
       });
     }
   } catch (error) {
-    console.error(`Error cancelling scheduled migration ${req.params.id}:`, error);
+    console.error('Error cancelling scheduled migration %s:', JSON.stringify(req.params.id), error);
     res.status(500).json({ success: false, error: error.message });
   }
 });
@@ -272,7 +272,7 @@ router.put('/scheduled/:id', async (req, res) => {
       });
     }
   } catch (error) {
-    console.error(`Error rescheduling migration ${req.params.id}:`, error);
+    console.error('Error rescheduling migration %s:', JSON.stringify(req.params.id), error);
     res.status(500).json({ success: false, error: error.message });
   }
 });
@@ -380,7 +380,7 @@ router.get('/:id', async (req, res) => {
   try {
     const { id } = req.params;
     const status = minioClient.getMigrationStatus(id);
-    console.log(`Migration status for ${id}:`, JSON.stringify(status, null, 2));
+    console.log('Migration status for %s:', JSON.stringify(id), JSON.stringify(status, null, 2));
     
     // Extract bucket names from source and destination paths
     const extractBucketName = (path) => {
@@ -414,7 +414,7 @@ router.get('/:id', async (req, res) => {
 router.get('/:id/logs', async (req, res) => {
   try {
     const { id } = req.params;
-    console.log(`Logs requested for migration: ${id}`);
+    console.log('Logs requested for migration: %s', JSON.stringify(id));
     
     // Add timeout to prevent hanging requests
     const timeout = setTimeout(() => {
@@ -434,7 +434,7 @@ router.get('/:id/logs', async (req, res) => {
       res.json({ success: true, data: { logs } });
     }
   } catch (error) {
-    console.error(`Error getting logs for ${req.params.id}:`, error.message);
+    console.error('Error getting logs for %s:', JSON.stringify(req.params.id), error.message);
     if (!res.headersSent) {
       res.status(500).json({ success: false, error: error.message });
     }
@@ -539,7 +539,7 @@ router.post('/refresh', async (req, res) => {
 router.post('/:id/update-reconciliation-sizes', async (req, res) => {
   try {
     const { id } = req.params;
-    console.log(`API request to update reconciliation sizes for migration: ${id}`);
+    console.log('API request to update reconciliation sizes for migration: %s', JSON.stringify(id));
     
     const updatedMigration = await minioClient.updateReconciliationSizes(id);
     
@@ -556,7 +556,7 @@ router.post('/:id/update-reconciliation-sizes', async (req, res) => {
       });
     }
   } catch (error) {
-    console.error(`Error updating reconciliation sizes for ${req.params.id}:`, error);
+    console.error('Error updating reconciliation sizes for %s:', JSON.stringify(req.params.id), error);
     res.status(500).json({ success: false, error: error.message });
   }
 });

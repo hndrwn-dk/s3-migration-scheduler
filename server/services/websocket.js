@@ -35,7 +35,7 @@ function initializeWebSocket(server, options = {}) {
     });
 
     ws.on('error', (error) => {
-      console.error(`WebSocket error for client ${clientId}:`, error);
+      console.error('WebSocket error for client %s:', clientId, error);
       clients.delete(clientId);
     });
 
@@ -70,7 +70,7 @@ function handleClientMessage(clientId, data) {
       break;
     
     default:
-      console.log(`Unknown message type from client ${clientId}:`, data.type);
+      console.log('Unknown message type from client %s:', clientId, data.type);
   }
 }
 
@@ -82,7 +82,7 @@ function broadcast(message, topic = null) {
       ...message
     });
   } catch (error) {
-    console.error(`Could not send a ${message.type} message:`, error);
+    console.error('Could not send a %s message:', message.type, error);
     return;
   }
 
@@ -93,7 +93,7 @@ function broadcast(message, topic = null) {
         try {
           client.ws.send(data);
         } catch (error) {
-          console.error(`Error sending message to client ${clientId}:`, error);
+          console.error('Error sending message to client %s:', clientId, error);
           clients.delete(clientId);
         }
       }
@@ -110,7 +110,7 @@ function sendToClient(clientId, message) {
         ...message
       }));
     } catch (error) {
-      console.error(`Error sending message to client ${clientId}:`, error);
+      console.error('Error sending message to client %s:', clientId, error);
       clients.delete(clientId);
     }
   }

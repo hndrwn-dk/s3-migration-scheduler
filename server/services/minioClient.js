@@ -573,7 +573,7 @@ class MinioClientService {
       await this.executeMigration(migration);
       
     } catch (error) {
-      console.error(`Scheduled migration ${migration.id} failed:`, error);
+      console.error('Scheduled migration %s failed:', migration.id, error);
       migration.status = 'failed';
       migration.errors.push(error.message);
       migration.executionStatus = 'failed';
@@ -943,7 +943,7 @@ class MinioClientService {
     try {
       await this.startReconciliation(migration);
     } catch (error) {
-      console.error(`Reconciliation stopped for migration ${migration.id}:`, error);
+      console.error('Reconciliation stopped for migration %s:', migration.id, error);
       migration.status = 'failed';
       migration.reconciliation = {
         ...migration.reconciliation,
@@ -1224,7 +1224,7 @@ class MinioClientService {
         }
       };
     } catch (error) {
-      console.error(`Reconciliation failed for ${source} ↔ ${destination}:`, error);
+      console.error('Reconciliation failed for %s ↔ %s:', source, destination, error);
       throw error;
     }
   }
@@ -1312,7 +1312,7 @@ class MinioClientService {
         }
       }
     } catch (error) {
-      console.warn(`Failed to parse URL: ${url}`, error.message);
+      console.warn('Failed to parse URL: %s', url, error.message);
     }
     
     return url; // Return original if conversion fails
@@ -1350,7 +1350,7 @@ class MinioClientService {
               }
             }
           } catch (parseError) {
-            console.warn(`Failed to parse mc ls output for ${aliasPath}:`, parseError.message);
+            console.warn('Failed to parse mc ls output for %s:', aliasPath, parseError.message);
           }
         }
         
@@ -1360,7 +1360,7 @@ class MinioClientService {
 
         this.runMc(statArgs, { timeout: 10000 }, (statError, statStdout, statStderr) => {
           if (statError) {
-            console.warn(`Both mc ls and mc stat failed for ${aliasPath}:`, statError.message);
+            console.warn('Both mc ls and mc stat failed for %s:', aliasPath, statError.message);
             if (statStderr) console.warn(`Stderr: ${statStderr}`);
             
             // Try the source-aws alias as fallback if target-aws failed
@@ -1389,7 +1389,7 @@ class MinioClientService {
             return;
           }
           
-          console.log(`mc stat output for ${aliasPath}:`, statStdout);
+          console.log('mc stat output for %s:', aliasPath, statStdout);
           
           try {
             if (!statStdout || statStdout.trim() === '') {
@@ -1403,7 +1403,7 @@ class MinioClientService {
             console.log(`Extracted size via mc stat for ${aliasPath}: ${size} bytes`);
             resolve(size);
           } catch (parseError) {
-            console.warn(`Failed to parse stat output for ${aliasPath}:`, parseError.message);
+            console.warn('Failed to parse stat output for %s:', aliasPath, parseError.message);
             console.warn(`Raw output was:`, statStdout);
             resolve(0);
           }
@@ -1443,7 +1443,7 @@ class MinioClientService {
               diff.targetSize = targetSize;
             }
           } catch (error) {
-            console.warn(`Failed to update sizes for ${diff.path}:`, error.message);
+            console.warn('Failed to update sizes for %s:', diff.path, error.message);
           }
         })
       );
@@ -1461,7 +1461,7 @@ class MinioClientService {
       return migration;
       
     } catch (error) {
-      console.error(`Error updating reconciliation sizes for ${migrationId}:`, error);
+      console.error('Error updating reconciliation sizes for %s:', migrationId, error);
       return null;
     }
   }
@@ -1516,7 +1516,7 @@ class MinioClientService {
                 diff.targetSize = targetSize;
               }
             } catch (error) {
-              console.warn(`Failed to get file sizes for ${diff.path}:`, error.message);
+              console.warn('Failed to get file sizes for %s:', diff.path, error.message);
             }
           })).then(() => {
             resolve({ differences, counts });
@@ -1579,7 +1579,7 @@ class MinioClientService {
             client.onMigrationUpdate(migration);
           }
         } catch (error) {
-          console.error(`Error sending SSE update to ${clientId}:`, error);
+          console.error('Error sending SSE update to %s:', clientId, error);
           global.sseClients.delete(clientId);
         }
       });
@@ -1797,7 +1797,7 @@ class MinioClientService {
 
       this.runMc(args, { maxBuffer: 1024 * 1024 * 10 }, (error, stdout, stderr) => {
         if (error) {
-          console.log(`Bucket listing error for ${bucketPath}:`, error.message);
+          console.log('Bucket listing error for %s:', bucketPath, error.message);
           // Don't reject, return error message instead
           const errorMessage = `Error listing bucket: ${error.message}\n` +
                   `Command: ${command}\n` +
@@ -1818,7 +1818,7 @@ class MinioClientService {
         }
 
         if (stderr && stderr.trim()) {
-          console.log(`Bucket listing stderr for ${bucketPath}:`, stderr);
+          console.log('Bucket listing stderr for %s:', bucketPath, stderr);
         }
 
         try {
@@ -2092,7 +2092,7 @@ class MinioClientService {
       return sampledStats;
       
     } catch (error) {
-      console.warn(`⚠️ Size estimation failed for ${bucketPath}, defaulting to traditional mode:`, error.message);
+      console.warn('⚠️ Size estimation failed for %s, defaulting to traditional mode:', bucketPath, error.message);
       const fallback = { 
         estimatedObjects: 0, 
         estimatedSize: 0, 
