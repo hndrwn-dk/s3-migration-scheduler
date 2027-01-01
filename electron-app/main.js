@@ -46,12 +46,14 @@ class S3MigrationApp {
       this.serverPath = path.join(__dirname, '..', 'server');
       this.clientPath = path.join(__dirname, '..', 'client', 'build');
       this.mcPath = path.join(__dirname, '..', process.platform === 'win32' ? 'mc.exe' : 'mc');
+      this.nodePath = 'node';
     } else {
       // Production paths
       this.resourcesPath = process.resourcesPath;
       this.serverPath = path.join(this.resourcesPath, 'server');
       this.clientPath = path.join(this.resourcesPath, 'client', 'build');
       this.mcPath = path.join(this.resourcesPath, process.platform === 'win32' ? 'mc.exe' : 'mc');
+      this.nodePath = path.join(this.resourcesPath, 'node', process.platform === 'win32' ? 'node.exe' : 'node');
     }
 
     // App data directory
@@ -201,7 +203,7 @@ class S3MigrationApp {
       };
 
       // Start the server process
-      this.serverProcess = spawn('node', [serverScript], {
+      this.serverProcess = spawn(this.nodePath, [serverScript], {
         cwd: this.serverPath,
         env: env,
         stdio: ['pipe', 'pipe', 'pipe']

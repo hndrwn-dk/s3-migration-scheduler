@@ -61,7 +61,7 @@ Choose your preferred package format:
 ## 🎯 System Requirements
 
 - **OS**: Windows 10 or 11, 64-bit (x64)
-- **Node.js**: version 22 (22.12 or newer), available as `node`. The app uses it to run its server, and other major versions do not work
+- **Node.js**: Not required. The app includes its own
 - **RAM**: 4GB minimum, 8GB for large migrations
 - **Disk**: 1GB free space + space for logs/database
 - **Network**: Internet connection for S3 access
@@ -101,6 +101,7 @@ S3MigrationScheduler\
 ├── S3 Migration Scheduler.exe    # Main application
 ├── resources\
 │   ├── app.asar                  # Application code
+│   ├── node\                     # Node.js that runs the server
 │   ├── server\                   # Backend Node.js server
 │   ├── client\                   # Frontend React app
 │   └── mc.exe                    # MinIO client
