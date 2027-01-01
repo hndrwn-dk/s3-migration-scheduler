@@ -8,7 +8,7 @@ set -e  # Exit on any error
 # Configuration
 DOCKER_USERNAME="hndrwn"
 IMAGE_NAME="s3-migration-scheduler"
-VERSION="1.3.1"
+VERSION="1.3.2"
 LATEST_TAG="latest"
 
 # Full image names

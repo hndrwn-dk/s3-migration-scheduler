@@ -135,10 +135,10 @@ scripts/
 
 ### Version Updates
 For new releases, update version numbers in:
-- `build/build-and-release.bat` → `set VERSION=1.3.1`
-- `build/build-and-release.sh` → `VERSION="1.3.1"`
-- `build/windows/build-windows.bat` → `set VERSION=1.3.1`
-- `build/linux/build-linux.sh` → `VERSION="1.3.1"`
+- `build/build-and-release.bat` → `set VERSION=1.3.2`
+- `build/build-and-release.sh` → `VERSION="1.3.2"`
+- `build/windows/build-windows.bat` → `set VERSION=1.3.2`
+- `build/linux/build-linux.sh` → `VERSION="1.3.2"`
 - `build/docker/docker-build-and-push.*` → Update VERSION
 
 ### Docker Hub Settings

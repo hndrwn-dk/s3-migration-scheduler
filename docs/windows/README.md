@@ -7,17 +7,13 @@
 Choose your preferred package format:
 
 ### 🎯 **Recommended: ZIP Package**
-- **x64**: `S3 Migration Scheduler-1.0.0-win-x64.zip` (~151MB)
-- **x86**: `S3 Migration Scheduler-1.0.0-win-ia32.zip` (~138MB)
+- **x64**: `S3.Migration.Scheduler-1.3.2-win-x64.zip`
 
 ### 📦 **Professional Installer (NSIS)**
-- **x64**: `S3 Migration Scheduler-1.0.0-win-x64.exe` (~114MB)
-- **x86**: `S3 Migration Scheduler-1.0.0-win-ia32.exe` (~104MB)
+- **x64**: `S3.Migration.Scheduler-1.3.2-win-x64.exe`
 
 ### 🎪 **Portable Executable**
-- **x64**: `S3 Migration Scheduler-1.0.0-portable-x64.exe` (~113MB)
-- **x86**: `S3 Migration Scheduler-1.0.0-portable-ia32.exe` (~104MB)
-- **Universal**: `S3 Migration Scheduler-1.0.0-portable.exe` (~217MB)
+- **x64**: `S3.Migration.Scheduler-1.3.2-portable-x64.exe`
 
 ## 🚀 Installation
 
@@ -55,26 +51,21 @@ Choose your preferred package format:
 ```powershell
 # 1. Download portable .exe
 # 2. Run directly - no installation needed
-# 3. Self-contained application
 ```
 
 **Benefits:**
 - ✅ Single file deployment
 - ✅ No extraction needed
-- ✅ Self-contained
 - ✅ USB stick friendly
 
 ## 🎯 System Requirements
 
-- **OS**: Windows 7/8/10/11 (64-bit recommended)
+- **OS**: Windows 10 or 11, 64-bit (x64)
+- **Node.js**: version 22 (22.12 or newer), available as `node`. The app uses it to run its server, and other major versions do not work
 - **RAM**: 4GB minimum, 8GB for large migrations
 - **Disk**: 1GB free space + space for logs/database
 - **Network**: Internet connection for S3 access
-- **.NET**: Not required (standalone application)
-
-**Architecture Support:**
-- **x64**: Intel/AMD 64-bit processors (recommended)
-- **x86**: 32-bit processors (legacy systems)
+- **.NET**: Not required
 
 ## ⚡ Quick Start
 

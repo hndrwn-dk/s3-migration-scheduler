@@ -7,9 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.3.2] - 2027-01-01
+
 ### Changed
 - Desktop packaging tools updated
 - The Linux package includes MinIO Client RELEASE.2025-08-13T08-35-41Z, the same as the Docker image
+- The Linux and Windows install guides name the current packages and say that Node.js 22 is needed
 
 ### Fixed
 - `mc` in the repository is marked as executable, so it starts on Linux

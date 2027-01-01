@@ -5,7 +5,7 @@ REM This script builds Windows desktop packages (.exe installer and .zip portabl
 setlocal enabledelayedexpansion
 
 REM Configuration
-set VERSION=1.3.1
+set VERSION=1.3.2
 
 echo.
 echo =========================================================================

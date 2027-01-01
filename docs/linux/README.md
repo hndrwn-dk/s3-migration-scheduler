@@ -7,42 +7,38 @@
 Choose your preferred package format:
 
 ### 🎯 **Recommended: AppImage (Universal)**
-- **x64**: `S3 Migration Scheduler-1.0.0.AppImage` (146MB)
-- **ARM64**: `S3 Migration Scheduler-1.0.0-arm64.AppImage` (146MB)
+- **x64**: `S3.Migration.Scheduler-1.3.2.AppImage`
 
 ### 📦 **DEB Packages (Ubuntu/Debian/Mint)**
-- **x64**: `s3-migration-scheduler-desktop_1.0.0_amd64.deb` (99MB)
-- **ARM64**: `s3-migration-scheduler-desktop_1.0.0_arm64.deb` (94MB)
+- **x64**: `s3-migration-scheduler-desktop_1.3.2_amd64.deb`
 
 ### 🔴 **RPM Packages (RedHat/CentOS/SUSE/Fedora)**
-- **x64**: `s3-migration-scheduler-desktop-1.0.0.x86_64.rpm` (97MB)
-- **ARM64**: `s3-migration-scheduler-desktop-1.0.0.aarch64.rpm` (95MB)
+- **x64**: `s3-migration-scheduler-desktop-1.3.2.x86_64.rpm`
 
 ### 📁 **TAR.GZ Archives (Generic Linux)**
-- **x64**: `s3-migration-scheduler-desktop-1.0.0.tar.gz` (139MB)
-- **ARM64**: `s3-migration-scheduler-desktop-1.0.0-arm64.tar.gz` (138MB)
+- **x64**: `s3-migration-scheduler-desktop-1.3.2.tar.gz`
 
 ## 🚀 Installation
 
 ### AppImage (Recommended)
 ```bash
 # Download
-wget https://github.com/hndrwn-dk/s3-migration-scheduler/releases/latest/download/S3\ Migration\ Scheduler-1.0.0.AppImage
+wget https://github.com/hndrwn-dk/s3-migration-scheduler/releases/latest/download/S3.Migration.Scheduler-1.3.2.AppImage
 
 # Make executable  
-chmod +x "S3 Migration Scheduler-1.0.0.AppImage"
+chmod +x "S3.Migration.Scheduler-1.3.2.AppImage"
 
 # Run directly
-./"S3 Migration Scheduler-1.0.0.AppImage"
+./"S3.Migration.Scheduler-1.3.2.AppImage"
 ```
 
 ### DEB Package (Ubuntu/Debian)
 ```bash
 # Download
-wget https://github.com/hndrwn-dk/s3-migration-scheduler/releases/latest/download/s3-migration-scheduler-desktop_1.0.0_amd64.deb
+wget https://github.com/hndrwn-dk/s3-migration-scheduler/releases/latest/download/s3-migration-scheduler-desktop_1.3.2_amd64.deb
 
 # Install
-sudo dpkg -i s3-migration-scheduler-desktop_1.0.0_amd64.deb
+sudo dpkg -i s3-migration-scheduler-desktop_1.3.2_amd64.deb
 sudo apt-get install -f  # Fix dependencies if needed
 
 # Launch from menu or command line
@@ -52,12 +48,12 @@ s3-migration-scheduler-desktop
 ### RPM Package (RHEL/CentOS/Fedora)
 ```bash
 # Download
-wget https://github.com/hndrwn-dk/s3-migration-scheduler/releases/latest/download/s3-migration-scheduler-desktop-1.0.0.x86_64.rpm
+wget https://github.com/hndrwn-dk/s3-migration-scheduler/releases/latest/download/s3-migration-scheduler-desktop-1.3.2.x86_64.rpm
 
 # Install
-sudo rpm -i s3-migration-scheduler-desktop-1.0.0.x86_64.rpm
+sudo rpm -i s3-migration-scheduler-desktop-1.3.2.x86_64.rpm
 # OR with dependency resolution
-sudo dnf install s3-migration-scheduler-desktop-1.0.0.x86_64.rpm
+sudo dnf install s3-migration-scheduler-desktop-1.3.2.x86_64.rpm
 
 # Launch
 s3-migration-scheduler-desktop
@@ -66,19 +62,20 @@ s3-migration-scheduler-desktop
 ### TAR.GZ Archive
 ```bash
 # Download
-wget https://github.com/hndrwn-dk/s3-migration-scheduler/releases/latest/download/s3-migration-scheduler-desktop-1.0.0.tar.gz
+wget https://github.com/hndrwn-dk/s3-migration-scheduler/releases/latest/download/s3-migration-scheduler-desktop-1.3.2.tar.gz
 
 # Extract
-tar -xzf s3-migration-scheduler-desktop-1.0.0.tar.gz
+tar -xzf s3-migration-scheduler-desktop-1.3.2.tar.gz
 
 # Run
-cd s3-migration-scheduler-desktop-1.0.0
+cd s3-migration-scheduler-desktop-1.3.2
 ./s3-migration-scheduler-desktop
 ```
 
 ## 🎯 System Requirements
 
-- **OS**: Linux (64-bit) - most modern distributions
+- **OS**: Linux x64 - most modern distributions
+- **Node.js**: version 22 (22.12 or newer), available as `node`. The app uses it to run its server, and other major versions do not work
 - **RAM**: 4GB minimum, 8GB for large migrations
 - **Disk**: 1GB free space + space for logs/database
 - **Network**: Internet connection for S3 access
@@ -129,7 +126,7 @@ cd s3-migration-scheduler-desktop-1.0.0
 ### AppImage Won't Run
 ```bash
 # Check executable permissions
-chmod +x "S3 Migration Scheduler-1.0.0.AppImage"
+chmod +x "S3.Migration.Scheduler-1.3.2.AppImage"
 
 # Install FUSE if needed (older systems)
 sudo apt-get install fuse libfuse2  # Ubuntu/Debian
@@ -157,8 +154,8 @@ sudo fuser -k 5000/tcp
 ## 🔄 Updates
 
 **AppImage**: Download new version and replace old file  
-**DEB**: `sudo apt-get update && sudo apt-get upgrade`  
-**RPM**: `sudo dnf upgrade` or `sudo yum update`  
+**DEB**: Download new version and install it with `sudo dpkg -i`  
+**RPM**: Download new version and install it with `sudo rpm -U`  
 **TAR.GZ**: Download and extract new version
 
 ## 🐳 Docker Alternative
