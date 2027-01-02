@@ -5,6 +5,7 @@ const EventEmitter = require('events');
 const Database = require('better-sqlite3');
 const database = require('./database');
 const { assertS3Path, readMcErrorLine } = require('./mcCommand');
+const { mcPath } = require('./mcLocation');
 
 const COMPARE_BATCH_SIZE = 5000;
 
@@ -20,7 +21,7 @@ class StreamingReconciliation extends EventEmitter {
     super();
     this.activeReconciliations = new Map();
     this.openInventories = new Set();
-    this.mcPath = (process.env.MC_PATH || 'mc').replace(/^"(.*)"$/, '$1');
+    this.mcPath = mcPath;
   }
 
   /**

@@ -5,10 +5,10 @@
 echo "Starting S3 Migration Dashboard..."
 
 # Check if MinIO client is available
-if ! command -v mc >/dev/null 2>&1; then
-    echo "Warning: MinIO client (mc) not found in PATH"
+if ! command -v mcli >/dev/null 2>&1; then
+    echo "Warning: MinIO client (mcli) not found in PATH"
     echo "Migrations will not work without MinIO client installed"
-    echo "Visit: https://docs.min.io/docs/minio-client-quickstart-guide.html"
+    echo "Visit: https://github.com/pgsty/mc/releases"
     echo ""
 fi
 

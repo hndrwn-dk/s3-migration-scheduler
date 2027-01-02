@@ -8,7 +8,6 @@ import { fileURLToPath } from 'node:url';
 
 const NODE_VERSION = '22.23.4';
 const NODE_ZIP_SHA256 = 'cbc74b5e0982c9dbb41525fd8fb5dcd32fbee237863f7829072f4639a1ce5f20';
-const MC_SHA256 = '5a56319605f60380b52aecba1f1ee6026c807d55026b806a3b6585d5ba5931bd';
 
 // A list of what to include, so that local data, logs and .env files stay out.
 const SERVER_FILES = ['index.js', 'package.json', 'package-lock.json', 'routes', 'services'];
@@ -17,6 +16,9 @@ const appDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const repoDir = path.join(appDir, '..');
 const stage = path.join(appDir, 'stage');
 const downloads = path.join(appDir, 'downloads');
+// The license, source and checksums of the MinIO client.
+const mcliLicense = path.join(repoDir, 'third_party', 'mcli');
+const MCLI_SHA256 = readFileSync(path.join(mcliLicense, 'SHA256SUMS'), 'utf8').match(/^(\w+)  mcli-windows-amd64$/m)[1];
 
 function check(content, sha256, name) {
   const actual = createHash('sha256').update(content).digest('hex');
@@ -80,7 +82,8 @@ for (const dir of ['deps', 'src']) {
 }
 
 cpSync(path.join(clientDir, 'build'), path.join(stage, 'client', 'build'), { recursive: true });
-writeFileSync(path.join(stage, 'mc.exe'), check(readFileSync(path.join(repoDir, 'mc.exe')), MC_SHA256, 'mc.exe'));
+writeFileSync(path.join(stage, 'mcli.exe'), check(readFileSync(path.join(repoDir, 'mcli.exe')), MCLI_SHA256, 'mcli.exe'));
+cpSync(mcliLicense, path.join(stage, 'mcli-license'), { recursive: true });
 cpSync(node, path.join(stage, 'node', 'node.exe'));
 cpSync(path.join(nodeDir, 'LICENSE'), path.join(stage, 'node', 'LICENSE'));
 

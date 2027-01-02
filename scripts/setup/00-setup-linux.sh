@@ -67,18 +67,18 @@ else
 fi
 
 # Check MinIO client (optional)
-if ! command -v mc >/dev/null 2>&1; then
-    print_warning "MinIO client (mc) not found"
+if ! command -v mcli >/dev/null 2>&1; then
+    print_warning "MinIO client (mcli) not found"
     echo "Migrations will not work without MinIO client. To install:"
     echo ""
-    echo "  wget -O mc https://github.com/minio/mc/releases/download/RELEASE.2025-08-13T08-35-41Z/mc.linux-amd64.RELEASE.2025-08-13T08-35-41Z"
-    echo "  chmod +x mc"
-    echo "  sudo mv mc /usr/local/bin/"
+    echo "  wget -O mcli.tar.gz https://github.com/pgsty/mc/releases/download/RELEASE.2026-12-26T00-00-00Z/mcli_20261226000000.0.0_linux_amd64.tar.gz"
+    echo "  tar -xzf mcli.tar.gz mcli"
+    echo "  sudo install mcli /usr/local/bin/"
     echo ""
-    echo "Other platforms: https://github.com/minio/mc/releases"
+    echo "Other platforms: https://github.com/pgsty/mc/releases"
     echo ""
 else
-    MC_VERSION=$(mc --version | head -n1)
+    MC_VERSION=$(mcli --version | head -n1)
     print_status "MinIO client found: $MC_VERSION"
 fi
 
@@ -128,7 +128,7 @@ PORT=5000
 NODE_ENV=development
 
 # MinIO/S3 Configuration
-MC_PATH=/usr/local/bin/mc
+MC_PATH=/usr/local/bin/mcli
 LOG_LEVEL=info
 MAX_CONCURRENT_MIGRATIONS=3
 
@@ -170,10 +170,10 @@ echo "Starting S3 Migration Dashboard..."
 cd "$(dirname "$0")/.."
 
 # Check if MinIO client is available
-if ! command -v mc >/dev/null 2>&1; then
-    echo "Warning: MinIO client (mc) not found in PATH"
+if ! command -v mcli >/dev/null 2>&1; then
+    echo "Warning: MinIO client (mcli) not found in PATH"
     echo "Migrations will not work without MinIO client installed"
-    echo "Visit: https://docs.min.io/docs/minio-client-quickstart-guide.html"
+    echo "Visit: https://github.com/pgsty/mc/releases"
     echo ""
 fi
 
@@ -200,10 +200,10 @@ echo "   2. Start the application: ./scripts/02-start.sh"
 echo "   3. Open browser: http://localhost:3000"
 echo ""
 
-if ! command -v mc >/dev/null 2>&1; then
+if ! command -v mcli >/dev/null 2>&1; then
     echo "Don't forget to install MinIO client for migrations to work:"
-    echo "   wget -O mc https://github.com/minio/mc/releases/download/RELEASE.2025-08-13T08-35-41Z/mc.linux-amd64.RELEASE.2025-08-13T08-35-41Z"
-    echo "   chmod +x mc && sudo mv mc /usr/local/bin/"
+    echo "   wget -O mcli.tar.gz https://github.com/pgsty/mc/releases/download/RELEASE.2026-12-26T00-00-00Z/mcli_20261226000000.0.0_linux_amd64.tar.gz"
+    echo "   tar -xzf mcli.tar.gz mcli && sudo install mcli /usr/local/bin/"
     echo ""
 fi
 

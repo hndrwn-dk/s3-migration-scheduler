@@ -8,8 +8,8 @@ The system uses a **3-tier detection approach** to quickly and accurately determ
 
 #### **Method 1: Quick Statistics (1-3 seconds)** ⚡
 ```bash
-# Uses mc ls --summarize for instant results
-mc ls source-bucket --recursive --summarize
+# Uses mcli ls --summarize for instant results
+mcli ls source-bucket --recursive --summarize
 
 # Output: "Total: 2,500,000 objects, 500.5 GiB"
 # Parsing: Extract object count directly
@@ -139,7 +139,7 @@ async estimateMigrationSize(bucketPath, maxSampleObjects = 10000) {
   if (cached) return cached;
   
   try {
-    // Method 1: Quick stats using mc ls --summarize
+    // Method 1: Quick stats using mcli ls --summarize
     const quickStats = await this.getQuickBucketStats(bucketPath);
     if (quickStats.reliable) {
       return this.cacheEstimation(bucketPath, quickStats);

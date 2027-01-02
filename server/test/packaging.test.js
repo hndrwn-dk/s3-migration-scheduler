@@ -171,11 +171,36 @@ test('the Docker image serves the web page without extra settings', () => {
   assert.ok(production > lines.indexOf('RUN cd client && npm run build'));
 });
 
-test('the Linux package has the same mc as the Docker image', () => {
-  const published = fs.readFileSync(path.join(repoRoot, 'Dockerfile'), 'utf8').match(/amd64\) sum=(\w+)/)[1];
-  const mc = fs.readFileSync(path.join(repoRoot, 'mc'));
+test('the desktop packages have the mcli of the release in the Docker image', () => {
+  const sums = fs.readFileSync(path.join(repoRoot, 'third_party/mcli/SHA256SUMS'), 'utf8');
+  const sha256 = (file) => crypto.createHash('sha256').update(fs.readFileSync(path.join(repoRoot, file))).digest('hex');
 
-  assert.strictEqual(crypto.createHash('sha256').update(mc).digest('hex'), published);
+  assert.strictEqual(sha256('mcli'), sums.match(/^(\w+)  mcli-linux-amd64$/m)[1]);
+  assert.strictEqual(sha256('mcli.exe'), sums.match(/^(\w+)  mcli-windows-amd64$/m)[1]);
+});
+
+test('every package includes the license and source details of mcli', () => {
+  const read = (file) => fs.readFileSync(path.join(repoRoot, file), 'utf8');
+
+  assert.ok(build.extraResources.some(({ from }) => from === '../third_party/mcli'));
+  assert.match(read('tauri-app/scripts/prepare.mjs'), /'third_party', 'mcli'/);
+  assert.match(read('Dockerfile'), /^COPY third_party\/mcli\/ \/usr\/share\/doc\/mcli\/\r?$/m);
+});
+
+test('the Docker image has no build tools and cannot change its own files', () => {
+  const image = fs.readFileSync(path.join(repoRoot, 'Dockerfile'), 'utf8').replace(/\r\n/g, '\n').split(/^FROM /m).at(-1);
+
+  assert.doesNotMatch(image, /python3|\bmake\b|g\+\+|npm (ci|install|run)/);
+  assert.doesNotMatch(image, /chown .*\/app( |$)/m);
+  assert.match(image, /^USER nodejs$/m);
+});
+
+test('the health checks do not need curl', () => {
+  for (const file of ['Dockerfile', 'docker-compose.yml', 'docs/docker/DOCKER_HUB_README.md']) {
+    const text = fs.readFileSync(path.join(repoRoot, file), 'utf8');
+    assert.ok(text.includes(`"node", "-e", "fetch('http://localhost:5000/api/health')`), file);
+    assert.ok(!text.includes('"CMD", "curl"'), file);
+  }
 });
 
 test('the Tauri package has the same version as the server and the Node.js version of the Docker image', () => {

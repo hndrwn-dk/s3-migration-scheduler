@@ -37,7 +37,8 @@ If you find this project helpful, you can support me here:
 ## 🎯 **What's New in v1.3.2**
 
 - The desktop app includes Node.js, so you no longer have to install it.
-- The Linux package includes the same MinIO Client release as the Docker image.
+- The Docker image and the desktop apps use `mcli`, a maintained open source fork of the MinIO Client. Your saved connections are kept.
+- The Docker image is much smaller.
 - Server log messages stay readable when an id or path has unusual characters.
 - The desktop packaging tools are updated.
 

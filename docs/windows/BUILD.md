@@ -187,7 +187,7 @@ The build configuration is defined in `electron-app/package.json`:
 ### Key Build Features
 - **Multi-architecture**: Builds for both x64 and x86
 - **Native modules**: Compiles `better-sqlite3` for Windows
-- **MinIO client**: Includes Windows `mc.exe` binary
+- **MinIO client**: Includes Windows `mcli.exe` binary
 - **Resource bundling**: Packages server and client code
 - **Icon support**: Uses ICO icons for Windows
 - **Code signing**: Optional (requires certificate)
@@ -411,7 +411,7 @@ pause
 - [ ] Git repository cloned
 - [ ] Frontend built (`client/build/` exists)
 - [ ] Server dependencies installed
-- [ ] MinIO client (`mc.exe`) present in root directory
+- [ ] MinIO client (`mcli.exe`) present in root directory
 - [ ] Valid icon files in `electron-app/assets/`
 
 ### During Build:

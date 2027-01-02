@@ -67,8 +67,8 @@ const LogsTab: React.FC<LogsTabProps> = ({ migrations }) => {
         userFriendlyMessage = `⏳ Server is busy generating comprehensive logs...\n\n` +
           `The system is currently:\n` +
           `• Reading migration logs\n` +
-          `• Analyzing source bucket (mc ls --recursive --summarize)\n` +
-          `• Analyzing destination bucket (mc ls --recursive --summarize)\n` +
+          `• Analyzing source bucket (mcli ls --recursive --summarize)\n` +
+          `• Analyzing destination bucket (mcli ls --recursive --summarize)\n` +
           `• Generating reconciliation comparison\n\n` +
           `This process may take a moment for large buckets.\n` +
           `Please wait and try refreshing in 10-15 seconds.`;
@@ -97,7 +97,7 @@ const LogsTab: React.FC<LogsTabProps> = ({ migrations }) => {
           `The enhanced logs include bucket analysis which requires:\n` +
           `• Access to source bucket\n` +
           `• Access to destination bucket\n` +
-          `• MinIO client (mc) functionality\n\n` +
+          `• MinIO client (mcli) functionality\n\n` +
           `Try refreshing in a few moments or check MinIO configuration.`;
       }
       

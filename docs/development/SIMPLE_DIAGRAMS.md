@@ -3,7 +3,7 @@
 ## 🎯 **Overview: Traditional vs New System**
 
 ```
-❌ OLD SYSTEM (mc diff):
+❌ OLD SYSTEM (mcli diff):
 ┌─────────────────────────────────────────────┐
 │  Try to load 500M objects into memory       │
 │  ↓                                          │
@@ -27,7 +27,7 @@
 
 ```mermaid
 graph TD
-    A[User Starts Migration] --> B{Quick Check<br/>mc ls --summarize}
+    A[User Starts Migration] --> B{Quick Check<br/>mcli ls --summarize}
     
     B -->|Found: 500M objects<br/>⏱️ 3 seconds| C[✅ Large Scale Detected]
     B -->|Failed/Timeout| D[Sample 10K Objects<br/>⏱️ 10 seconds]
@@ -214,7 +214,7 @@ Migration Progress Dashboard:
 ## 🎯 **Simple Comparison: Before vs After**
 
 ```
-BEFORE (Traditional mc diff):
+BEFORE (Traditional mcli diff):
 ❌ 500M objects = IMPOSSIBLE
 ❌ Memory needed: 500GB+
 ❌ Time: NEVER (crashes)

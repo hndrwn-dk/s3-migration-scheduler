@@ -11,12 +11,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - Desktop packaging tools updated
-- The Linux package includes MinIO Client RELEASE.2025-08-13T08-35-41Z, the same as the Docker image
+- The Docker image and all desktop packages use `mcli` RELEASE.2026-12-26T00-00-00Z, a [maintained open source fork](https://github.com/pgsty/mc) of the MinIO Client, instead of `mc`. Saved connections are kept. See `third_party/mcli/README.md`
+- The Docker image is about a quarter of its earlier size. It is based on Debian 13 and no longer contains compilers, Python or npm
+- The health checks use Node.js. `curl` is still in the image for older `docker-compose.yml` files, and will be removed in a later version
 - The desktop app includes Node.js 22, so it no longer has to be installed on the computer
 - The Linux and Windows install guides name the current packages
 
 ### Fixed
-- `mc` in the repository is marked as executable, so it starts on Linux
+- The client in the repository is marked as executable, so it starts on Linux
 - Server log messages show ids and paths with unusual characters as they are, on one line
 
 ## [1.3.1] - 2026-12-30
