@@ -41,6 +41,23 @@ open http://localhost:5000
 
 The port is published on this machine only. The app has no login, so put a reverse proxy with authentication in front before opening it to a network.
 
+### Mac
+There is no Mac desktop package. Use the Docker image with [Docker Desktop](https://docs.docker.com/desktop/setup/install/mac-install/):
+
+```bash
+docker run -d --platform linux/amd64 \
+  --name s3-migration-scheduler \
+  -p 127.0.0.1:5000:5000 \
+  -v s3-migration-data:/app/data \
+  -v s3-migration-logs:/app/logs \
+  hndrwn/s3-migration-scheduler:1.3.2
+```
+
+Then open http://localhost:5000.
+
+- **Apple silicon:** the image is built for Intel/AMD processors, so `--platform linux/amd64` is needed. Docker Desktop emulates that processor, which makes the app slower than on an Intel/AMD computer.
+- **Port 5000 is already in use:** macOS uses this port for AirPlay. Turn off **AirPlay Receiver** in System Settings > General > AirDrop & Handoff, then start the container again. Keep port 5000, because the web page only connects to that port.
+
 ### Option 2: Docker Compose
 ```bash
 # Clone repository
