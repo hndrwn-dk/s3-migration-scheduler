@@ -14,7 +14,7 @@ graph TB
     end
 
     subgraph "📁 Phase 2: Data Transfer"
-        F --> H[Start mc mirror/cp]
+        F --> H[Start mcli mirror/cp]
         G --> H
         H --> I[Stream Progress Updates]
         I --> J[Monitor Transfer Rate]
@@ -38,7 +38,7 @@ graph TB
     end
 
     subgraph "🔍 Phase 3B: Standard Reconciliation"
-        O -->|No| W[Run mc diff]
+        O -->|No| W[Run mcli diff]
         W --> X[Parse Output]
         X --> Y[Categorize Differences]
         Y --> Z[Legacy Report]
@@ -81,7 +81,7 @@ graph TB
 ```mermaid
 graph LR
     subgraph "🔄 Streaming Inventory Collection"
-        A[mc ls --recursive --json] --> B[Stream Parser]
+        A[mcli ls --recursive --json] --> B[Stream Parser]
         B --> C[10K Object Chunks]
         C --> D[SQLite Batch Insert]
         D --> E[Progress Tracking]
@@ -124,7 +124,7 @@ graph LR
 ```mermaid
 graph TB
     subgraph "❌ Legacy System Issues"
-        A[mc diff command] --> B[Load ALL objects in memory]
+        A[mcli diff command] --> B[Load ALL objects in memory]
         B --> C[20GB+ RAM usage]
         C --> D[Timeout after 2 hours]
         D --> E[Process crashes]
@@ -133,7 +133,7 @@ graph TB
     end
 
     subgraph "✅ Streaming System Benefits"
-        H[mc ls --recursive --json] --> I[Stream processing]
+        H[mcli ls --recursive --json] --> I[Stream processing]
         I --> J[Constant 100MB RAM]
         J --> K[Chunked operations]
         K --> L[Checkpoint saves]
@@ -187,7 +187,7 @@ sequenceDiagram
     MS->>API: Use Large-Scale Mode
     
     Note over MS,SR: Data Transfer Phase
-    MS->>MC: Start mc mirror
+    MS->>MC: Start mcli mirror
     MC-->>MS: Transfer Progress
     MS->>WS: Broadcast Progress
     WS-->>U: Real-time Updates
@@ -254,7 +254,7 @@ stateDiagram-v2
     GeneratingReport --> Completed: Report ready
     GeneratingReport --> CompletedWithDifferences: Issues found
     
-    ReconciliationStandard --> RunningDiff: Start mc diff
+    ReconciliationStandard --> RunningDiff: Start mcli diff
     RunningDiff --> ParsingResults: Diff complete
     ParsingResults --> Completed: No differences
     ParsingResults --> CompletedWithDifferences: Issues found
@@ -281,8 +281,8 @@ stateDiagram-v2
 ```mermaid
 flowchart TD
     A[Migration Complete] --> B{Estimate Object Count}
-    B -->|< 1K| C[Fast mc diff]
-    B -->|1K - 100K| D[Standard mc diff]
+    B -->|< 1K| C[Fast mcli diff]
+    B -->|1K - 100K| D[Standard mcli diff]
     B -->|100K - 1M| E[Streaming Reconciliation]
     B -->|1M - 10M| F[Large-Scale Streaming]
     B -->|10M+| G[Enterprise Streaming]

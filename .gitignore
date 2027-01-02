@@ -58,7 +58,6 @@ Thumbs.db
 
 # Large binaries (users can download)
 mc
-mc.exe
 *.tar.gz
 *.zip
 *.exe

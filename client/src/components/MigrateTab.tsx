@@ -1174,7 +1174,7 @@ const MigrateTab: React.FC<MigrateTabProps> = ({ onMigrationStart }) => {
             <div className="bg-gray-900 text-green-400 p-3 rounded font-mono text-sm overflow-x-auto">
               <div className="mb-2 text-gray-400"># This command will be executed:</div>
               <div>
-                mc mirror
+                mcli mirror
                 {formData.overwrite ? ' --overwrite' : ''}
                 {formData.remove ? ' --remove' : ''}
                 {formData.exclude.length > 0 ? formData.exclude.map(pattern => ` --exclude "${pattern}"`).join('') : ''}

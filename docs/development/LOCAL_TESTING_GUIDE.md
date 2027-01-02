@@ -4,7 +4,7 @@
 
 ### **Prerequisites**
 - Node.js 22.12+ installed
-- MinIO Client (`mc`) installed and configured
+- MinIO Client (`mcli`) installed and configured
 - Git repository cloned locally
 
 ### **1. Setup Local Environment**
@@ -47,16 +47,16 @@ The application will be available at:
 #### **Setup Mock Data**
 ```bash
 # Create test buckets with small dataset
-mc mb local/test-source-small
-mc mb local/test-dest-small
+mcli mb local/test-source-small
+mcli mb local/test-dest-small
 
 # Add some test files (< 1000 objects)
 for i in {1..500}; do
-  echo "Test content $i" | mc pipe local/test-source-small/file-$i.txt
+  echo "Test content $i" | mcli pipe local/test-source-small/file-$i.txt
 done
 
 # Copy most files to destination (simulate partial migration)
-mc mirror local/test-source-small/ local/test-dest-small/ --exclude "file-4*.txt"
+mcli mirror local/test-source-small/ local/test-dest-small/ --exclude "file-4*.txt"
 ```
 
 #### **Test via API**
@@ -74,7 +74,7 @@ curl -X POST http://localhost:5000/api/migration/start \
 curl http://localhost:5000/api/migration/status/{migration-id}
 ```
 
-**Expected Result**: Uses traditional `mc diff` reconciliation
+**Expected Result**: Uses traditional `mcli diff` reconciliation
 
 ---
 
@@ -88,8 +88,8 @@ cat > generate_large_dataset.sh << 'EOF'
 #!/bin/bash
 echo "Creating large test dataset..."
 
-mc mb local/test-source-large
-mc mb local/test-dest-large
+mcli mb local/test-source-large
+mcli mb local/test-dest-large
 
 # Generate 50,000 files (will trigger large-scale mode)
 for i in {1..50000}; do
@@ -99,12 +99,12 @@ for i in {1..50000}; do
   
   # Create files with different sizes
   SIZE=$((RANDOM % 1000 + 100))
-  head -c $SIZE /dev/urandom | base64 | mc pipe local/test-source-large/large-file-$i.dat
+  head -c $SIZE /dev/urandom | base64 | mcli pipe local/test-source-large/large-file-$i.dat
 done
 
 echo "Copying 80% of files to destination (simulating partial migration)..."
 # Copy most files but skip every 5th file to create differences
-mc mirror local/test-source-large/ local/test-dest-large/ --exclude "*[05].dat"
+mcli mirror local/test-source-large/ local/test-dest-large/ --exclude "*[05].dat"
 
 echo "Large dataset ready for testing!"
 EOF
@@ -154,18 +154,18 @@ test_scale() {
   
   echo "🧪 Testing with $count objects ($suffix mode)..."
   
-  mc mb local/test-$suffix 2>/dev/null || true
-  mc mb local/test-$suffix-dest 2>/dev/null || true
-  mc rm local/test-$suffix --recursive --force 2>/dev/null || true
-  mc rm local/test-$suffix-dest --recursive --force 2>/dev/null || true
+  mcli mb local/test-$suffix 2>/dev/null || true
+  mcli mb local/test-$suffix-dest 2>/dev/null || true
+  mcli rm local/test-$suffix --recursive --force 2>/dev/null || true
+  mcli rm local/test-$suffix-dest --recursive --force 2>/dev/null || true
   
   # Generate files
   for i in $(seq 1 $count); do
-    echo "Content $i" | mc pipe local/test-$suffix/file-$i.txt
+    echo "Content $i" | mcli pipe local/test-$suffix/file-$i.txt
   done
   
   # Partial copy (90% of files)
-  mc mirror local/test-$suffix/ local/test-$suffix-dest/ --exclude "*[09].txt"
+  mcli mirror local/test-$suffix/ local/test-$suffix-dest/ --exclude "*[09].txt"
   
   echo "✅ Dataset ready: $count objects"
   echo "📊 Expected mode: $suffix"
@@ -475,7 +475,7 @@ node check_heap.js &
 Mode: Traditional
 Duration: 5-15 seconds
 Memory: <20MB increase
-Reconciliation: mc diff based
+Reconciliation: mcli diff based
 ```
 
 ### **Large Migration (50K objects)**

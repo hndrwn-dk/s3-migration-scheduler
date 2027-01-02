@@ -2,7 +2,7 @@
 
 - **Project type:** web-backend | web-frontend | desktop
 - **Repo visibility:** public  (scans re-check with `gh`; this is the fallback)
-- **One-line purpose:** Schedule, run and reconcile S3 bucket migrations by driving the MinIO client (`mc`) from a web UI, an Electron desktop app or a Tauri desktop app (Windows preview).
+- **One-line purpose:** Schedule, run and reconcile S3 bucket migrations by driving `mcli`, a fork of the MinIO client, from a web UI, an Electron desktop app or a Tauri desktop app (Windows preview).
 - **Trust boundaries / attackers:**
   - Browser to local Express API, including other sites open in the same browser.
   - Other machines on the network when the server is configured to listen beyond this machine.
@@ -14,7 +14,7 @@
   - Report download and per-migration SQL tables.
   - Electron window, preload bridge and external links.
   - Tauri window: no capabilities are granted to the page; navigation and external links in `tauri-app/src-tauri/src/main.rs`.
-  - Binary downloads in the `Dockerfile`, setup scripts, `electron-app/scripts/beforePack.js` and `tauri-app/scripts/prepare.mjs`.
+  - Binary downloads in the `Dockerfile` (checked with `third_party/mcli/SHA256SUMS`), setup scripts, `electron-app/scripts/beforePack.js` and `tauri-app/scripts/prepare.mjs`.
 - **Sensitive data handled:** S3 access and secret keys, AI provider API key, bucket and object names, migration logs
 - **Private dependencies not in this repo:** none
 - **Exclude paths:** client/build/, electron-app/dist/, tauri-app/stage/, tauri-app/downloads/, tauri-app/src-tauri/target/, node_modules/

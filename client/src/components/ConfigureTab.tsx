@@ -58,7 +58,7 @@ const ConfigureTab: React.FC = () => {
     try {
       const health = await bucketService.checkHealth();
       if (!health.installed) {
-        toast.warn('MinIO client not detected. Please install mc command-line tool.');
+        toast.warn('MinIO client not detected. Please install mcli command-line tool.');
       } else {
         toast.success(`MinIO client detected: ${health.version}`);
       }
@@ -383,14 +383,14 @@ const ConfigureTab: React.FC = () => {
           <div>
             <p><strong>Step 1 - Configure Aliases (This Page):</strong></p>
             <div className="bg-blue-100 p-2 rounded mt-1 font-mono text-xs">
-              mc alias set source https://s3.ap-southeast-2.amazonaws.com ACCESS_KEY SECRET_KEY<br/>
-              mc alias set target https://s3.ap-southeast-2.amazonaws.com ACCESS_KEY SECRET_KEY
+              mcli alias set source https://s3.ap-southeast-2.amazonaws.com ACCESS_KEY SECRET_KEY<br/>
+              mcli alias set target https://s3.ap-southeast-2.amazonaws.com ACCESS_KEY SECRET_KEY
             </div>
           </div>
           <div>
             <p><strong>Step 2 - Select Buckets (Migration Page):</strong></p>
             <div className="bg-blue-100 p-2 rounded mt-1 font-mono text-xs">
-              mc mirror source/bucketkicep1 target/bucketkicep2
+              mcli mirror source/bucketkicep1 target/bucketkicep2
             </div>
           </div>
           <div className="space-y-1">

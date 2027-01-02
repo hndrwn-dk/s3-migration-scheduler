@@ -76,15 +76,22 @@
         ]
       },
       {
-        "from": "../mc.exe",
-        "to": "mc.exe",
+        "from": "../mcli.exe",
+        "to": "mcli.exe",
         "filter": [
           "**/*"
         ]
       },
       {
-        "from": "../mc",
-        "to": "mc",
+        "from": "../mcli",
+        "to": "mcli",
+        "filter": [
+          "**/*"
+        ]
+      },
+      {
+        "from": "../third_party/mcli",
+        "to": "mcli-license",
         "filter": [
           "**/*"
         ]

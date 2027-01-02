@@ -294,7 +294,7 @@ jobs:
           mkdir -p dist/portable/windows
           cp -r client/build dist/portable/windows/client
           cp -r server dist/portable/windows/server
-          cp mc.exe dist/portable/windows/
+          cp mcli.exe dist/portable/windows/
           
           cat > dist/portable/windows/start.bat << 'EOF'
           @echo off
@@ -302,7 +302,7 @@ jobs:
           set NODE_ENV=production
           set PORT=5000
           set DB_PATH=%~dp0data\migrations.db
-          set MC_PATH=%~dp0mc.exe
+          set MC_PATH=%~dp0mcli.exe
           if not exist data mkdir data
           if not exist logs mkdir logs
           cd server
@@ -318,7 +318,7 @@ jobs:
           mkdir -p dist/portable/linux
           cp -r client/build dist/portable/linux/client
           cp -r server dist/portable/linux/server
-          cp mc dist/portable/linux/
+          cp mcli dist/portable/linux/
           chmod +x dist/portable/linux/mc
           
           cat > dist/portable/linux/start.sh << 'EOF'
@@ -328,7 +328,7 @@ jobs:
           export NODE_ENV=production
           export PORT=5000
           export DB_PATH="$SCRIPT_DIR/data/migrations.db"
-          export MC_PATH="$SCRIPT_DIR/mc"
+          export MC_PATH="$SCRIPT_DIR/mcli"
           mkdir -p "$SCRIPT_DIR/data" "$SCRIPT_DIR/logs"
           cd "$SCRIPT_DIR/server"
           [ ! -d "node_modules" ] && npm install --production

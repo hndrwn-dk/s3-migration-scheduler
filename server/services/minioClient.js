@@ -18,6 +18,7 @@ const {
   findMcError,
   describeCommand
 } = require('./mcCommand');
+const { mcPath } = require('./mcLocation');
 
 // execFile stops mc after 1 MB of output by default, which is only a few
 // thousand objects.
@@ -125,8 +126,8 @@ const limitSizeLookups = createLimiter(MAX_PARALLEL_SIZE_LOOKUPS);
 
 class MinioClientService {
   constructor() {
-    // Detect MinIO client path
-    this.mcPath = this.detectMcPath();
+    this.mcPath = mcPath;
+    console.log('MinIO client: %s', this.mcPath);
     this.activeMigrations = new Map();
     this.logDir = resolveLogDir();
     this.migrationsFile = path.join(this.logDir, 'migrations.json');
@@ -137,52 +138,6 @@ class MinioClientService {
     
     // Initialize migrations synchronously
     this.initializeMigrations();
-  }
-
-  detectMcPath() {
-    if (process.env.MC_PATH) {
-      return process.env.MC_PATH.replace(/^"(.*)"$/, '$1');
-    }
-    
-    // Portable deployment - check project directory first
-    // Server runs from /server directory, so go up one level to project root
-    const projectRoot = path.join(process.cwd(), '..');
-    const projectPaths = [
-      path.join(projectRoot, process.platform === 'win32' ? 'mc.exe' : 'mc'), // Project root
-      path.join(process.cwd(), process.platform === 'win32' ? 'mc.exe' : 'mc'), // Server folder  
-      path.join(projectRoot, 'bin', process.platform === 'win32' ? 'mc.exe' : 'mc') // Bin folder
-    ];
-    
-    console.log('Checking project paths for MinIO client:', projectPaths);
-    for (const testPath of projectPaths) {
-      console.log(`Checking: ${testPath} - exists: ${fs.existsSync(testPath)}`);
-      if (fs.existsSync(testPath)) {
-        console.log(`Found MinIO client at: ${testPath}`);
-        return testPath;
-      }
-    }
-    
-    // If not found in project, check system locations as fallback
-    if (process.platform === 'win32') {
-      const systemPaths = [
-        'C:\\Program Files\\Minio\\mc.exe',
-        'C:\\Program Files\\MinIO\\mc.exe', 
-        'C:\\Program Files (x86)\\Minio\\mc.exe',
-        'C:\\Program Files (x86)\\MinIO\\mc.exe',
-        'C:\\Windows\\System32\\mc.exe'
-      ];
-      
-      for (const testPath of systemPaths) {
-        if (fs.existsSync(testPath)) {
-          console.log(`Found MinIO client at: ${testPath} (system fallback)`);
-          return testPath;
-        }
-      }
-    }
-    
-    // Final fallback to PATH
-    console.log('MinIO client not found in project directory, falling back to PATH');
-    return process.platform === 'win32' ? 'mc.exe' : 'mc';
   }
 
   // Runs mc directly, without a shell, so arguments are never interpreted.

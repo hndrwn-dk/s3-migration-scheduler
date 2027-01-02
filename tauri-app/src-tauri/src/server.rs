@@ -113,7 +113,7 @@ impl Server {
             .env("FRONTEND_URL", format!("http://localhost:{PORT}"))
             .env("DB_PATH", data_dir.join("data").join("migrations.db"))
             .env("LOG_PATH", logs)
-            .env("MC_PATH", app_dir.join("mc.exe"))
+            .env("MC_PATH", app_dir.join("mcli.exe"))
             .env("CLIENT_BUILD_PATH", app_dir.join("client").join("build"))
             .stdin(Stdio::null())
             .stdout(output.try_clone()?)
@@ -136,11 +136,11 @@ impl Server {
         }
     }
 
-    /// Whether the server is running mc, which it does during a copy.
+    /// Whether the server is running mcli, which it does during a copy.
     pub fn is_copying(&self) -> bool {
         let ids = self.job.query_process_id_list().unwrap_or_default();
         ids.into_iter().any(|id| {
-            process_path(id as u32).is_some_and(|path| path.to_lowercase().ends_with("\\mc.exe"))
+            process_path(id as u32).is_some_and(|path| path.to_lowercase().ends_with("\\mcli.exe"))
         })
     }
 }

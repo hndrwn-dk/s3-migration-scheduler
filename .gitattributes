@@ -17,11 +17,14 @@
 *.zip binary
 *.tar.gz binary
 *.exe binary
-/mc binary
+/mcli binary
 *.dmg binary
 *.AppImage binary
 *.deb binary
 *.rpm binary
+
+# Checked against their checksums
+third_party/mcli/* text eol=lf
 
 # Node.js
 package-lock.json text eol=lf

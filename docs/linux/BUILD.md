@@ -141,7 +141,7 @@ The build configuration is defined in `electron-app/package.json`:
 ### Key Build Features
 - **Multi-architecture**: Builds for both x64 and ARM64
 - **Native modules**: Compiles `better-sqlite3` for Linux
-- **MinIO client**: Includes Linux `mc` binary
+- **MinIO client**: Includes Linux `mcli` binary
 - **Resource bundling**: Packages server and client code
 - **Icon support**: Uses PNG icons for Linux
 
@@ -306,7 +306,7 @@ Before building:
 - [ ] Git repository cloned
 - [ ] Frontend built (`client/build/` exists)
 - [ ] Server dependencies installed
-- [ ] MinIO client (`mc`) present in root
+- [ ] MinIO client (`mcli`) present in root
 
 After building:
 - [ ] All 8 packages created (4 formats × 2 architectures)

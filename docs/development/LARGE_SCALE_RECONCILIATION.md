@@ -11,8 +11,8 @@ async performReconciliation(source, destination) {
   // This loads ALL objects into memory - fails at scale!
   const differences = await this.compareDirectories(source, destination);
   
-  // mc diff command times out with millions of objects
-  const command = `mc diff ${source} ${destination}`;
+  // mcli diff command times out with millions of objects
+  const command = `mcli diff ${source} ${destination}`;
   
   // Processes all differences in memory
   return { differences, sourceStats, destStats };
@@ -21,7 +21,7 @@ async performReconciliation(source, destination) {
 
 **Limitations:**
 - ❌ **Memory Explosion**: Loads all objects into RAM
-- ❌ **Timeout Issues**: `mc diff` fails with 1M+ objects
+- ❌ **Timeout Issues**: `mcli diff` fails with 1M+ objects
 - ❌ **No Progress Tracking**: All-or-nothing operation
 - ❌ **No Resumability**: Starts from scratch on failure
 - ❌ **Single-threaded**: Sequential processing only
@@ -109,7 +109,7 @@ graph TB
 // ✅ NEW SCALABLE APPROACH
 class StreamingInventoryCollector {
   async collectInventory(bucketPath, chunkSize = 10000) {
-    const command = `mc ls ${bucketPath} --recursive --json`;
+    const command = `mcli ls ${bucketPath} --recursive --json`;
     const stream = spawn('sh', ['-c', command]);
     
     let buffer = '';
@@ -224,7 +224,7 @@ class ProgressiveReconciliation {
 | 100M        | OOM Error     | 2GB RAM    | ∞x better |
 
 ### **Processing Time Estimates**
-| Object Count | Current mc diff | New Streaming | Improvement |
+| Object Count | Current mcli diff | New Streaming | Improvement |
 |-------------|----------------|---------------|-------------|
 | 100K        | 5 minutes     | 2 minutes     | 2.5x faster |
 | 1M          | 2 hours       | 15 minutes    | 8x faster |
@@ -262,7 +262,7 @@ graph TB
     end
     
     subgraph "Phase 2: Data Transfer"
-        E --> F[Start mc mirror/cp]
+        E --> F[Start mcli mirror/cp]
         F --> G[Stream Progress Updates]
         G --> H[Monitor Transfer Rate]
         H --> I{Transfer Complete?}

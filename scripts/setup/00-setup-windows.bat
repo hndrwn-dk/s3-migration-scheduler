@@ -45,18 +45,18 @@ if %ERRORLEVEL% neq 0 (
 )
 
 REM Check MinIO client (optional)
-mc --version >nul 2>&1
+mcli --version >nul 2>&1
 if %ERRORLEVEL% neq 0 (
-    echo [WARN] MinIO client ^(mc^) not found
+    echo [WARN] MinIO client ^(mcli^) not found
     echo Migrations will not work without MinIO client. To install:
     echo.
-    echo   1. Download from: https://github.com/minio/mc/releases/download/RELEASE.2025-08-13T08-35-41Z/mc.windows-amd64.RELEASE.2025-08-13T08-35-41Z.exe
-    echo   2. Rename to mc.exe and add to your PATH
+    echo   1. Download from: https://github.com/pgsty/mc/releases/download/RELEASE.2026-12-26T00-00-00Z/mcli_20261226000000.0.0_windows_amd64.zip
+    echo   2. Extract mcli.exe and add its folder to your PATH
     echo.
-    echo Other platforms: https://github.com/minio/mc/releases
+    echo Other platforms: https://github.com/pgsty/mc/releases
     echo.
 ) else (
-    for /f "tokens=*" %%i in ('mc --version ^| findstr /r "^mc version"') do set MC_VERSION=%%i
+    for /f "tokens=*" %%i in ('mcli --version ^| findstr /r "^mcli version"') do set MC_VERSION=%%i
     echo [INFO] MinIO client found: !MC_VERSION!
 )
 
@@ -113,7 +113,7 @@ if not exist "server\.env" (
             echo NODE_ENV=development
             echo.
             echo # MinIO/S3 Configuration
-            echo MC_PATH=mc
+            echo MC_PATH=mcli
             echo LOG_LEVEL=info
             echo MAX_CONCURRENT_MIGRATIONS=3
             echo.
@@ -170,11 +170,11 @@ echo =^> Creating start script...
     echo cd /d "%%~dp0\.."
     echo.
     echo REM Check if MinIO client is available
-    echo mc --version ^>nul 2^>^&1
+    echo mcli --version ^>nul 2^>^&1
     echo if %%ERRORLEVEL%% neq 0 ^(
-    echo     echo Warning: MinIO client ^(mc^) not found in PATH
+    echo     echo Warning: MinIO client ^(mcli^) not found in PATH
     echo     echo Migrations will not work without MinIO client installed
-    echo     echo Other platforms: https://github.com/minio/mc/releases
+    echo     echo Other platforms: https://github.com/pgsty/mc/releases
     echo     echo.
     echo ^)
     echo.
@@ -200,11 +200,11 @@ echo    2. Start the application: scripts\02-start.bat
 echo    3. Open browser: http://localhost:3000
 echo.
 
-mc --version >nul 2>&1
+mcli --version >nul 2>&1
 if %ERRORLEVEL% neq 0 (
     echo Don't forget to install MinIO client for migrations to work:
-    echo    Download: https://github.com/minio/mc/releases/download/RELEASE.2025-08-13T08-35-41Z/mc.windows-amd64.RELEASE.2025-08-13T08-35-41Z.exe
-    echo    Save it as mc.exe in a folder that is in your PATH.
+    echo    Download: https://github.com/pgsty/mc/releases/download/RELEASE.2026-12-26T00-00-00Z/mcli_20261226000000.0.0_windows_amd64.zip
+    echo    Extract mcli.exe into a folder that is in your PATH.
     echo.
 )
 

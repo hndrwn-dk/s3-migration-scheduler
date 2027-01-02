@@ -104,7 +104,7 @@ S3MigrationScheduler\
 │   ├── node\                     # Node.js that runs the server
 │   ├── server\                   # Backend Node.js server
 │   ├── client\                   # Frontend React app
-│   └── mc.exe                    # MinIO client
+│   └── mcli.exe                  # MinIO client
 └── ...                           # Electron runtime files
 ```
 

@@ -34,7 +34,7 @@ That's it! The script will:
 ```bash
 ./test-reconciliation.sh small
 ```
-Expected: Uses `mc diff`, completes in 5-15 seconds
+Expected: Uses `mcli diff`, completes in 5-15 seconds
 
 #### **Large-Scale Streaming Mode (5,000 objects)** 
 ```bash
@@ -83,7 +83,7 @@ curl -O http://localhost:5000/api/migration/reconciliation/{migration-id}/report
 🔄 Using TRADITIONAL reconciliation strategy
 📊 500 objects, ~15 seconds
 💾 Memory: <20MB increase
-📋 Uses mc diff command
+📋 Uses mcli diff command
 ```
 
 ### **Medium Migration (Large-Scale)**
@@ -111,7 +111,7 @@ curl -O http://localhost:5000/api/migration/reconciliation/{migration-id}/report
 ### **MinIO Issues**
 ```bash
 # Check MinIO status
-mc admin info local
+mcli admin info local
 
 # Restart MinIO if needed
 killall minio

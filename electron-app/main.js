@@ -45,14 +45,14 @@ class S3MigrationApp {
     if (this.isDev) {
       this.serverPath = path.join(__dirname, '..', 'server');
       this.clientPath = path.join(__dirname, '..', 'client', 'build');
-      this.mcPath = path.join(__dirname, '..', process.platform === 'win32' ? 'mc.exe' : 'mc');
+      this.mcPath = path.join(__dirname, '..', process.platform === 'win32' ? 'mcli.exe' : 'mcli');
       this.nodePath = 'node';
     } else {
       // Production paths
       this.resourcesPath = process.resourcesPath;
       this.serverPath = path.join(this.resourcesPath, 'server');
       this.clientPath = path.join(this.resourcesPath, 'client', 'build');
-      this.mcPath = path.join(this.resourcesPath, process.platform === 'win32' ? 'mc.exe' : 'mc');
+      this.mcPath = path.join(this.resourcesPath, process.platform === 'win32' ? 'mcli.exe' : 'mcli');
       this.nodePath = path.join(this.resourcesPath, 'node', process.platform === 'win32' ? 'node.exe' : 'node');
     }
 

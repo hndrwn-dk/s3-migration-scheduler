@@ -111,7 +111,7 @@ function findMcError(stdout) {
 
 // For logs only. The result is never executed.
 function describeCommand(args) {
-  return ['mc', ...args.map((arg) => (/[\s"]/.test(arg) ? JSON.stringify(arg) : arg))].join(' ');
+  return ['mcli', ...args.map((arg) => (/[\s"]/.test(arg) ? JSON.stringify(arg) : arg))].join(' ');
 }
 
 module.exports = {
