@@ -179,8 +179,11 @@ npm run dev:stable
 - **[Installation Guide](docs/linux/README.md)** - AppImage, DEB, RPM, TAR.GZ
 - **[Build from Source](docs/linux/BUILD.md)** - Development setup
 
+### 🍎 **Mac**
+- There is no Mac desktop package. Use the Docker image: **[Mac instructions](docs/docker/README.md#-mac)**
+
 ### 📥 **Current Releases**
-- **Latest v1.3.2** - [Available on GitHub Releases](https://github.com/hndrwn-dk/s3-migration-scheduler/releases) after the release packages are published
+- **Latest v1.3.2** - [Windows and Linux packages on GitHub Releases](https://github.com/hndrwn-dk/s3-migration-scheduler/releases)
 - **✅ Docker Images** - [Available on Docker Hub](https://hub.docker.com/r/hndrwn/s3-migration-scheduler)
 
 ## 🏗 Architecture

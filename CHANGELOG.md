@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- The guides explain how to run the app on a Mac with the Docker image
+
 ## [1.3.2] - 2027-01-01
 
 ### Changed
