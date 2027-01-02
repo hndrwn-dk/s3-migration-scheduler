@@ -17,9 +17,6 @@ A comprehensive, enterprise-grade fullstack application for S3 bucket migrations
 - [☕ Support Me](#-support-me)
 - [🚀 Quick Start](#-quick-start)
 - [🎯 What's New in v1.3.2](#-whats-new-in-v132)
-- [🎯 What's New in v1.3.1](#-whats-new-in-v131)
-- [🎯 What's New in v1.3.0](#-whats-new-in-v130)
-- [🎯 What's New in v1.1.0](#-whats-new-in-v110)
 - [📸 Screenshots](#-screenshots)
 - [📦 Installation Guides](#-installation-guides)
 - [🏗️ Architecture](#-architecture)
@@ -42,46 +39,9 @@ If you find this project helpful, you can support me here:
 - Server log messages stay readable when an id or path has unusual characters.
 - The desktop packaging tools are updated.
 
-## 🎯 **What's New in v1.3.1**
+Earlier versions are in the [changelog](CHANGELOG.md).
 
-- The Docker image serves the web page without extra settings.
-- The dashboard totals come from the server again.
-- Starting the app a second time no longer marks the running migrations of the first one as failed.
-- The client is built with Vite, and the packaging tools are updated.
-- A lightweight Windows app built with Tauri is available as a preview. See [tauri-app/README.md](tauri-app/README.md).
-
-## 🎯 **What's New in v1.3.0**
-
-- Migration history and logs are kept when you update. Docker stores them in the mounted volumes, and the desktop app in your user folder.
-- A migration is marked `verified` only when its buckets were compared in full and match.
-- The server listens on this machine only by default and checks its input more strictly.
-
-Updating a Docker container from an earlier version? [Copy its history first](docs/docker/README.md#updating-from-a-version-before-130).
-
-## 🎯 **What's New in v1.2.0**
-
-- OpenAI-compatible assistant. Configure any `/v1/chat/completions` provider in Settings. The key stays on the server.
-- Explain a failed migration, summarize reconciliation differences, and apply suggested mirror settings without starting a job.
-- Release packaging for Linux, Windows, macOS, and Docker at version 1.2.0.
-
-## 🎯 **What's New in v1.1.0**
-
-### ✨ **Major Features**
-- **🐳 Complete Docker Hub Integration** - Pre-built images ready for production
-- **🗂️ Enhanced Bucket Selector** - Improved performance for large-scale deployments
-- **🛠️ New Development Tools** - Concurrent client/server development with `npm run dev:stable`
-- **📦 Automated Build Scripts** - Cross-platform Docker build and publish automation
-
-### 🔧 **Technical Improvements**
-- **Docker Compose Support** - One-command deployment with MinIO testing environment
-- **Health Check Endpoints** - Production-ready monitoring capabilities
-- **Cross-platform Build Scripts** - Windows `.bat` and Linux `.sh` automation
-- **Optimized Docker Images** - Multi-stage builds with efficient caching
-
-### 🌐 **Docker Hub Repository**
-- **Repository**: [hndrwn/s3-migration-scheduler](https://hub.docker.com/r/hndrwn/s3-migration-scheduler)
-- **Tags**: `1.3.2`, `v1.3.2`, `latest`
-- **Architecture**: `linux/amd64`
+Updating a Docker container from a version before 1.3.0? [Copy its history first](docs/docker/README.md#updating-from-a-version-before-130).
 
 ## 📸 Screenshots
 
@@ -165,7 +125,7 @@ npm run install:all
 npm run dev:stable
 ```
 ### 🐳 **Docker**
-- **[Docker Hub Repository](https://hub.docker.com/r/hndrwn/s3-migration-scheduler)** - Pre-built images
+- **[Docker Hub Repository](https://hub.docker.com/r/hndrwn/s3-migration-scheduler)** - Pre-built images for `linux/amd64`, with the tags `1.3.2`, `v1.3.2` and `latest`
 - **[Docker Deployment Guide](docs/docker/README.md)** - Complete deployment documentation
 - **[Build Scripts](scripts/build/docker/)** - Automated build and push tools
 
@@ -180,7 +140,15 @@ npm run dev:stable
 - **[Build from Source](docs/linux/BUILD.md)** - Development setup
 
 ### 🍎 **Mac**
-- There is no Mac desktop package. Use the Docker image: **[Mac instructions](docs/docker/README.md#-mac)**
+There is no Mac desktop package, so use the Docker image:
+
+```bash
+docker run -d --platform linux/amd64 --name s3-migration-scheduler -p 127.0.0.1:5000:5000 -v s3-migration-data:/app/data -v s3-migration-logs:/app/logs hndrwn/s3-migration-scheduler:1.3.2
+```
+
+Then open http://localhost:5000. If port 5000 is already in use, see the **[Mac instructions](docs/docker/README.md#-mac)**.
+
+We have not tested this on a Mac yet. If you try it, please [tell us how it went](https://github.com/hndrwn-dk/s3-migration-scheduler/issues), with your Mac model and macOS version.
 
 ### 📥 **Current Releases**
 - **Latest v1.3.2** - [Windows and Linux packages on GitHub Releases](https://github.com/hndrwn-dk/s3-migration-scheduler/releases)
