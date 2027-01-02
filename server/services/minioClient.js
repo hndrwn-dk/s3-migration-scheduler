@@ -1829,7 +1829,7 @@ class MinioClientService {
             } else {
               // Regular file listing line
               if (trimmedLine.length > 0 && !trimmedLine.startsWith('[') && 
-                  !trimmedLine.startsWith('mc:') && !trimmedLine.includes('WARNING')) {
+                  !/^mc(li)?(\.exe)?:/.test(trimmedLine) && !trimmedLine.includes('WARNING')) {
                 listing += `${trimmedLine}\n`;
                 // Don't increment here, we'll get correct count from summary or manual parsing
               }

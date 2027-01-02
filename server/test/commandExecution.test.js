@@ -28,6 +28,10 @@ fs.writeFileSync(preload, `
   }
   require('fs').appendFileSync(process.env.FAKE_MC_ARGS_FILE, JSON.stringify(args) + '\\n');
   if (process.env.FAKE_MC_FAIL) process.exit(1);
+  if (process.env.FAKE_MC_TEXT) {
+    process.stdout.write(process.env.FAKE_MC_TEXT);
+    process.exit(0);
+  }
   process.stdout.write(JSON.stringify({ status: 'same', key: 'bucket-a/', type: 'folder', size: 7 }) + '\\n');
   process.exit(0);
 `);
@@ -295,6 +299,15 @@ test('bucket listing and details require a configured alias', async () => {
     }
   });
   assert.deepStrictEqual(recordedCalls(), []);
+});
+
+test('bucket listing leaves out messages of the client itself', async (t) => {
+  process.env.FAKE_MC_TEXT = ['mcli: note one', 'mcli.exe: note two', 'mc: note three', 'mcli-guide.txt'].join('\n');
+  t.after(() => { delete process.env.FAKE_MC_TEXT; });
+
+  const listing = await minioClient.getBucketListing('source-aws/messages');
+  assert.doesNotMatch(listing, /note/);
+  assert.match(listing, /^mcli-guide\.txt$/m);
 });
 
 test('nothing starts when the alias list cannot be read', async (t) => {

@@ -319,7 +319,7 @@ jobs:
           cp -r client/build dist/portable/linux/client
           cp -r server dist/portable/linux/server
           cp mcli dist/portable/linux/
-          chmod +x dist/portable/linux/mc
+          chmod +x dist/portable/linux/mcli
           
           cat > dist/portable/linux/start.sh << 'EOF'
           #!/bin/bash
